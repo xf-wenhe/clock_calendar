@@ -1,8 +1,10 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "window_glass.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,6 +29,52 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  window_glass_channel_ = std::make_unique<WindowGlassChannel>(
+      flutter_controller_->engine()->messenger(),
+      "clock_calendar_app/window_glass",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_glass_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "apply") {
+          result->NotImplemented();
+          return;
+        }
+
+        const auto* arguments = call.arguments();
+        const auto* argument_map =
+            arguments == nullptr
+                ? nullptr
+                : std::get_if<flutter::EncodableMap>(arguments);
+        if (argument_map == nullptr) {
+          result->Error("invalid_arguments",
+                        "Expected a map containing a boolean enabled value.");
+          return;
+        }
+
+        const auto enabled_entry = argument_map->find(
+            flutter::EncodableValue(std::string("enabled")));
+        if (enabled_entry == argument_map->end()) {
+          result->Error("invalid_arguments",
+                        "Expected a boolean enabled value.");
+          return;
+        }
+
+        const auto* enabled = std::get_if<bool>(&enabled_entry->second);
+        if (enabled == nullptr) {
+          result->Error("invalid_arguments",
+                        "Expected a boolean enabled value.");
+          return;
+        }
+
+        window_glass_has_request_ = true;
+        window_glass_requested_ = *enabled;
+        ReapplyWindowGlass();
+        result->Success(
+            flutter::EncodableValue(window_glass_configured_));
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -40,6 +88,11 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (window_glass_channel_) {
+    window_glass_channel_->SetMethodCallHandler(nullptr);
+    window_glass_channel_.reset();
+  }
+
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +104,11 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DWMCOMPOSITIONCHANGED ||
+      message == WM_DWMCOLORIZATIONCOLORCHANGED) {
+    ReapplyWindowGlass();
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -68,4 +126,25 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+void FlutterWindow::ReapplyWindowGlass() {
+  if (!window_glass_has_request_) {
+    return;
+  }
+
+  const bool accepted = ApplyWindowGlass(GetHandle(), window_glass_requested_);
+  const bool configured = window_glass_requested_ && accepted;
+  if (!window_glass_state_known_ || window_glass_configured_ != configured) {
+    ReportWindowGlassState(configured);
+  }
+}
+
+void FlutterWindow::ReportWindowGlassState(bool configured) {
+  window_glass_state_known_ = true;
+  window_glass_configured_ = configured;
+  if (window_glass_channel_) {
+    window_glass_channel_->InvokeMethod(
+        "changed", std::make_unique<flutter::EncodableValue>(configured));
+  }
 }

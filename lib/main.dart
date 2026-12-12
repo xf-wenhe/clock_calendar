@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show LicenseRegistry, LicenseEntryWithLineBreaks;
+    show LicenseRegistry, LicenseEntryWithLineBreaks, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:window_manager/window_manager.dart';
 import 'package:screen_retriever/screen_retriever.dart';
@@ -30,7 +28,10 @@ import 'services/window_bounds.dart';
 import 'services/window_preferences.dart';
 import 'services/display_topology.dart';
 import 'services/sound_controller.dart';
-import 'utils/time_format.dart';
+import 'services/window_glass.dart';
+import 'theme/glass_theme.dart';
+import 'widgets/clock_workspace.dart';
+import 'widgets/mini_clock_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,31 +59,41 @@ void main() async {
 }
 
 class ClockCalendarApp extends StatelessWidget {
-  const ClockCalendarApp({super.key});
+  const ClockCalendarApp({
+    super.key,
+    @visibleForTesting this.dataDirectory,
+    @visibleForTesting this.initialWindowPreferences,
+  });
+
+  @visibleForTesting
+  final Directory? dataDirectory;
+  @visibleForTesting
+  final WindowPreferences? initialWindowPreferences;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '精致深色表盘',
+      title: 'Chrono · 时钟与日历',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF7C83FF),
-        scaffoldBackgroundColor: const Color(0xFF0F111A),
-      ),
+      theme: GlassTheme.light,
       // 桌面端默认会给可滚动视图画滚动条；本应用内容都按可用空间自适应铺满，
       // 不需要滚动条，统一关掉更干净。
       scrollBehavior:
           const MaterialScrollBehavior().copyWith(scrollbars: false),
-      home: const _AppShell(),
+      home: _AppShell(
+        dataDirectory: dataDirectory,
+        initialWindowPreferences: initialWindowPreferences,
+      ),
     );
   }
 }
 
 /// 顶层外壳：负责「完整界面」与「迷你挂件」两种形态，并监听窗口尺寸自动切换。
 class _AppShell extends StatefulWidget {
-  const _AppShell();
+  const _AppShell({this.dataDirectory, this.initialWindowPreferences});
+
+  final Directory? dataDirectory;
+  final WindowPreferences? initialWindowPreferences;
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -102,6 +113,7 @@ class _AppShellState extends State<_AppShell>
   bool _showCountdown = false;
   bool _showAlarm = false;
   bool _showPomodoro = false;
+  bool _nativeBackdropConfigured = false;
   bool _pomodoroChanged = false;
   bool _pomodoroDialogOpen = false;
   bool _closeToTray = false;
@@ -118,6 +130,7 @@ class _AppShellState extends State<_AppShell>
   bool _pollingDisplays = false;
   final DisplayTopologyTracker _displayTopology = DisplayTopologyTracker();
   late final AppTray _tray;
+  final WindowGlass _windowGlass = WindowGlass();
   late final CountdownStore _windowStore;
   late final SoundController _sound;
   late final CountdownStore _soundStore;
@@ -126,6 +139,7 @@ class _AppShellState extends State<_AppShell>
   bool _alarmDialogOpen = false;
   bool _countdownChanged = false;
   final StopwatchController _stopwatch = StopwatchController();
+  final CalendarController _calendarController = CalendarController();
   late final CountdownController _countdown;
   late final CountdownStore _countdownStore;
   late final AlarmController _alarms;
@@ -137,6 +151,10 @@ class _AppShellState extends State<_AppShell>
   static const double _miniSize = 260;
   static const double _enterMiniWidth = 380;
   static const double _exitMiniWidth = 470;
+  // Flutter 3.16's child HWND did not show desktop blur in the Windows probe.
+  // Keep the readable fallback until a renderer/build is visually verified.
+  static const bool _useExperimentalNativeBackdrop =
+      bool.fromEnvironment('CLOCK_CALENDAR_NATIVE_BACKDROP');
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
@@ -150,14 +168,16 @@ class _AppShellState extends State<_AppShell>
   @override
   void initState() {
     super.initState();
-    final base =
-        Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+    final base = widget.dataDirectory?.path ??
+        Platform.environment['LOCALAPPDATA'] ??
+        Directory.systemTemp.path;
     _windowStore = CountdownStore(File('$base/clock_calendar_app/window.json'));
     _soundStore = CountdownStore(File('$base/clock_calendar_app/sound.json'));
     _sound = SoundController();
     _sound.addListener(_saveSound);
     _restoreSound();
     _tray = AppTray(onAction: _handleTrayAction);
+    _windowGlass.setChangedListener(_onWindowGlassChanged);
     _initializeDesktop();
     screenRetriever.addListener(this);
     _displayPollTimer =
@@ -246,7 +266,8 @@ class _AppShellState extends State<_AppShell>
   }
 
   Future<void> _initializeDesktop() async {
-    final saved = await _windowStore.load();
+    final saved =
+        widget.initialWindowPreferences?.toMap() ?? await _windowStore.load();
     if (!mounted) return;
     final prefs = WindowPreferences.fromMap(saved ?? {});
     _restoringWindow = true;
@@ -258,7 +279,13 @@ class _AppShellState extends State<_AppShell>
     _holidayAutoUpdate = prefs.holidayAutoUpdate;
     _isCapsule = prefs.mini && prefs.capsule;
     _capsulePomodoro = prefs.capsulePomodoro;
-    _fullBounds = prefs.fullBounds;
+    _fullBounds = prefs.fullBounds == null ||
+            isRestorableFullWindowBounds(
+              prefs.fullBounds!,
+              miniThreshold: _enterMiniWidth,
+            )
+        ? prefs.fullBounds
+        : null;
     try {
       await _tray.initialize(alwaysOnTop: _alwaysOnTop);
       if (!mounted) {
@@ -272,9 +299,25 @@ class _AppShellState extends State<_AppShell>
         await windowManager.setBackgroundColor(Colors.transparent);
         await windowManager.setAsFrameless();
         await windowManager.setHasShadow(false);
+        await windowManager.setSize(
+          prefs.capsule
+              ? const Size(360, 100)
+              : const Size(_miniSize, _miniSize),
+        );
         if (mounted) setState(() => _isMini = true);
       }
-      if (prefs.bounds != null) await _setVisibleBounds(prefs.bounds!);
+      if (prefs.bounds != null) {
+        if (canRestoreSavedWindowBounds(
+          prefs.bounds!,
+          miniMode: prefs.mini,
+          miniThreshold: _enterMiniWidth,
+        )) {
+          await _setVisibleBounds(prefs.bounds!);
+        } else {
+          await windowManager.setSize(const Size(1120, 760));
+          await windowManager.setAlignment(Alignment.center);
+        }
+      }
     } catch (_) {
       // Keep normal window closing available if desktop integration is unavailable.
       _trayReady = false;
@@ -285,8 +328,54 @@ class _AppShellState extends State<_AppShell>
       _restoringWindow = false;
       if (mounted) {
         setState(() {});
+        await _configureWindowBackdrop();
         unawaited(_pollDisplays());
       }
+    }
+  }
+
+  void _onWindowGlassChanged(bool configured) {
+    if (!mounted) return;
+    if (_nativeBackdropConfigured != configured) {
+      setState(() => _nativeBackdropConfigured = configured);
+    }
+    if (!configured) {
+      unawaited(_setTransparentWindowForFlutterFallback());
+    }
+  }
+
+  Future<void> _setTransparentWindowForFlutterFallback() async {
+    try {
+      // Flutter paints the opaque fallback surfaces; keep the HWND transparent
+      // so native rounded corners still clip cleanly in mini mode.
+      await windowManager.setBackgroundColor(Colors.transparent);
+    } catch (_) {}
+  }
+
+  Future<void> _configureWindowBackdrop() async {
+    if (!_useExperimentalNativeBackdrop) {
+      await _setTransparentWindowForFlutterFallback();
+      if (mounted && _nativeBackdropConfigured) {
+        setState(() => _nativeBackdropConfigured = false);
+      }
+      return;
+    }
+    var configured = false;
+    try {
+      await windowManager.setBackgroundColor(Colors.transparent);
+      configured = await _windowGlass.apply(enabled: true);
+    } catch (_) {
+      configured = false;
+    }
+
+    if (!configured) {
+      await _windowGlass.apply(enabled: false);
+      await _setTransparentWindowForFlutterFallback();
+    }
+
+    if (mounted) {
+      // Force a fresh Flutter frame after native resize/composition changes.
+      setState(() => _nativeBackdropConfigured = configured);
     }
   }
 
@@ -734,6 +823,7 @@ class _AppShellState extends State<_AppShell>
     screenRetriever.removeListener(this);
     _windowSaveTimer?.cancel();
     _displayPollTimer?.cancel();
+    _windowGlass.setChangedListener(null);
     unawaited(_tray.dispose());
     _sound.removeListener(_saveSound);
     _sound.dispose();
@@ -771,7 +861,12 @@ class _AppShellState extends State<_AppShell>
     if (_isMini || _switchingWindow) return;
     _switchingWindow = true;
     try {
-      _fullBounds = await windowManager.getBounds();
+      final currentBounds = await windowManager.getBounds();
+      _fullBounds = updateFullWindowBounds(
+        _fullBounds,
+        currentBounds,
+        miniThreshold: _enterMiniWidth,
+      );
     } catch (_) {}
     if (!mounted) {
       _switchingWindow = false;
@@ -793,6 +888,7 @@ class _AppShellState extends State<_AppShell>
     } finally {
       _switchingWindow = false;
     }
+    await _configureWindowBackdrop();
     await _saveWindow();
   }
 
@@ -805,7 +901,7 @@ class _AppShellState extends State<_AppShell>
         _isCapsule = false;
       });
       await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-      await windowManager.setBackgroundColor(Colors.black);
+      await windowManager.setBackgroundColor(Colors.transparent);
       await windowManager.setAlwaysOnTop(_alwaysOnTop);
       if (_fullBounds != null) {
         await _setVisibleBounds(_fullBounds!);
@@ -816,6 +912,7 @@ class _AppShellState extends State<_AppShell>
     } finally {
       _switchingWindow = false;
     }
+    await _configureWindowBackdrop();
     await _saveWindow();
   }
 
@@ -829,72 +926,121 @@ class _AppShellState extends State<_AppShell>
 
   @override
   Widget build(BuildContext context) {
-    if (!_windowVisible) return const SizedBox.shrink();
-    final view = _isMini
+    final miniView = _isMini
         ? _isCapsule
             ? TimerCapsule(
                 countdown: _countdown,
                 pomodoro: _pomodoro,
                 preferPomodoro: _capsulePomodoro,
                 onExpand: _exitMini)
-            : _MiniView(
+            : MiniClockView(
                 onExpand: _toggleMini,
+                onClose: () => windowManager.close(),
                 use24Hour: _use24Hour,
-                showSeconds: _showSeconds)
-        : _MainView(
-            onMini: _toggleMini,
-            use24Hour: _use24Hour,
-            showSeconds: _showSeconds,
-            holidayAutoUpdate: _holidayAutoUpdate,
-            showStopwatch: _showStopwatch,
-            showCountdown: _showCountdown,
-            showAlarm: _showAlarm,
-            showPomodoro: _showPomodoro,
-            taskMigrationNotice: _taskMigrationNotice,
-            stopwatch: _stopwatch,
-            countdown: _countdown,
-            alarms: _alarms,
-            pomodoro: _pomodoro,
-            onToggleStopwatch: () => setState(() {
-              _showStopwatch = !_showStopwatch;
-              _showCountdown = false;
-              _showAlarm = false;
-              _showPomodoro = false;
-            }),
-            onToggleCountdown: () => setState(() {
-              _showCountdown = !_showCountdown;
-              _showStopwatch = false;
-              _showAlarm = false;
-              _showPomodoro = false;
-            }),
-            onToggleAlarm: () => setState(() {
-              _showAlarm = !_showAlarm;
-              _showStopwatch = false;
-              _showCountdown = false;
-              _showPomodoro = false;
-            }),
-            onTogglePomodoro: () => setState(() {
-              _showPomodoro = !_showPomodoro;
-              _showAlarm = false;
-              _showStopwatch = false;
-              _showCountdown = false;
-            }),
-            onSettings: _showWindowSettings,
-            onCapsule: () {
-              final usePomodoro = _showPomodoro ||
-                  (!_showCountdown && _pomodoro.state.isRunning);
-              setState(() {
-                _showPomodoro = usePomodoro;
-                _showCountdown = !usePomodoro;
-                _showAlarm = false;
-                _showStopwatch = false;
-              });
-              _enterMini(capsule: true, preferPomodoro: usePomodoro);
-            },
-          );
-    return FadeTransition(
-      opacity: _fade,
-      child: ScaleTransition(scale: _scale, child: view),
+                showSeconds: _showSeconds,
+                nativeBackdrop: _nativeBackdropConfigured,
+              )
+        : const SizedBox.shrink();
+    final mainView = _MainView(
+      onMini: _toggleMini,
+      nativeBackdrop: _nativeBackdropConfigured,
+      use24Hour: _use24Hour,
+      showSeconds: _showSeconds,
+      holidayAutoUpdate: _holidayAutoUpdate && !_isMini,
+      calendarController: _calendarController,
+      showStopwatch: _showStopwatch,
+      showCountdown: _showCountdown,
+      showAlarm: _showAlarm,
+      showPomodoro: _showPomodoro,
+      taskMigrationNotice: _taskMigrationNotice,
+      stopwatch: _stopwatch,
+      countdown: _countdown,
+      alarms: _alarms,
+      pomodoro: _pomodoro,
+      onToggleStopwatch: () => setState(() {
+        _showStopwatch = !_showStopwatch;
+        _showCountdown = false;
+        _showAlarm = false;
+        _showPomodoro = false;
+      }),
+      onToggleCountdown: () => setState(() {
+        _showCountdown = !_showCountdown;
+        _showStopwatch = false;
+        _showAlarm = false;
+        _showPomodoro = false;
+      }),
+      onToggleAlarm: () => setState(() {
+        _showAlarm = !_showAlarm;
+        _showStopwatch = false;
+        _showCountdown = false;
+        _showPomodoro = false;
+      }),
+      onTogglePomodoro: () => setState(() {
+        _showPomodoro = !_showPomodoro;
+        _showAlarm = false;
+        _showStopwatch = false;
+        _showCountdown = false;
+      }),
+      onShowClock: () => setState(() {
+        _showStopwatch = false;
+        _showCountdown = false;
+        _showAlarm = false;
+        _showPomodoro = false;
+      }),
+      onSettings: _showWindowSettings,
+      onCapsule: () {
+        final usePomodoro =
+            _showPomodoro || (!_showCountdown && _pomodoro.state.isRunning);
+        setState(() {
+          _showPomodoro = usePomodoro;
+          _showCountdown = !usePomodoro;
+          _showAlarm = false;
+          _showStopwatch = false;
+        });
+        _enterMini(capsule: true, preferPomodoro: usePomodoro);
+      },
+    );
+    return Offstage(
+      offstage: !_windowVisible,
+      child: FadeTransition(
+        opacity: _fade,
+        child: ScaleTransition(
+          scale: _scale,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Offstage(
+                offstage: _isMini,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minWidth: _isMini
+                        ? (_fullBounds?.width ?? 1120)
+                        : constraints.maxWidth,
+                    maxWidth: _isMini
+                        ? (_fullBounds?.width ?? 1120)
+                        : constraints.maxWidth,
+                    minHeight: _isMini
+                        ? (_fullBounds?.height ?? 760)
+                        : constraints.maxHeight,
+                    maxHeight: _isMini
+                        ? (_fullBounds?.height ?? 760)
+                        : constraints.maxHeight,
+                    child: TickerMode(
+                      enabled: !_isMini && _windowVisible,
+                      child: ExcludeFocus(
+                        excluding: _isMini || !_windowVisible,
+                        child: mainView,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_isMini) TickerMode(enabled: _windowVisible, child: miniView),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -903,9 +1049,11 @@ class _AppShellState extends State<_AppShell>
 class _MainView extends StatelessWidget {
   const _MainView(
       {required this.onMini,
+      required this.nativeBackdrop,
       required this.use24Hour,
       required this.showSeconds,
       required this.holidayAutoUpdate,
+      required this.calendarController,
       required this.showStopwatch,
       required this.showCountdown,
       required this.showAlarm,
@@ -919,13 +1067,16 @@ class _MainView extends StatelessWidget {
       required this.onToggleCountdown,
       required this.onToggleAlarm,
       required this.onTogglePomodoro,
+      required this.onShowClock,
       required this.onSettings,
       required this.onCapsule});
 
   final VoidCallback onMini;
+  final bool nativeBackdrop;
   final bool use24Hour;
   final bool showSeconds;
   final bool holidayAutoUpdate;
+  final CalendarController calendarController;
   final bool showStopwatch;
   final bool showCountdown;
   final bool showAlarm;
@@ -939,345 +1090,174 @@ class _MainView extends StatelessWidget {
   final VoidCallback onToggleCountdown;
   final VoidCallback onToggleAlarm;
   final VoidCallback onTogglePomodoro;
+  final VoidCallback onShowClock;
   final VoidCallback onSettings;
   final VoidCallback onCapsule;
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final isWide = size.width >= 840;
     final colorScheme = Theme.of(context).colorScheme;
 
     final header = Padding(
       padding: EdgeInsets.fromLTRB(
-        isWide ? 40 : 18,
-        isWide ? 22 : 14,
-        isWide ? 30 : 16,
-        0,
-      ),
+          size.width >= 840 ? 30 : 16, 14, size.width >= 840 ? 30 : 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const Expanded(child: _GreetingHeader()),
-          IconButton(
-              tooltip: '计时胶囊',
-              onPressed: onCapsule,
-              icon: const Icon(Icons.horizontal_rule_rounded)),
-          IconButton(
-              tooltip: '窗口设置',
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_outlined)),
-          IconButton(
-            icon: Icon(showPomodoro
-                ? Icons.calendar_month_rounded
-                : Icons.spa_outlined),
-            tooltip: showPomodoro ? '时钟日历' : '番茄钟',
-            onPressed: onTogglePomodoro,
-          ),
-          IconButton(
-            icon: Icon(
-                showAlarm ? Icons.calendar_month_rounded : Icons.alarm_rounded),
-            tooltip: showAlarm ? '时钟日历' : '闹钟',
-            onPressed: onToggleAlarm,
-          ),
-          IconButton(
-            icon: Icon(showCountdown
-                ? Icons.calendar_month_rounded
-                : Icons.hourglass_bottom_rounded),
-            tooltip: showCountdown ? '时钟日历' : '倒计时',
-            onPressed: onToggleCountdown,
-          ),
-          IconButton(
-            icon: Icon(showStopwatch
-                ? Icons.calendar_month_rounded
-                : Icons.timer_outlined),
-            tooltip: showStopwatch ? '时钟日历' : '秒表',
-            onPressed: onToggleStopwatch,
-          ),
-          Material(
-            color: Colors.transparent,
-            child: IconButton(
-              icon: const Icon(Icons.picture_in_picture_alt_rounded),
-              tooltip: '迷你模式（缩到右上角固定）',
-              color: colorScheme.onSurfaceVariant,
-              onPressed: onMini,
+          const SizedBox(width: 8),
+          Tooltip(
+            message: showStopwatch || showCountdown || showAlarm || showPomodoro
+                ? '时钟日历'
+                : '秒表',
+            child: FilledButton.tonalIcon(
+              onPressed:
+                  showStopwatch || showCountdown || showAlarm || showPomodoro
+                      ? onShowClock
+                      : onToggleStopwatch,
+              icon: Icon(
+                  showStopwatch || showCountdown || showAlarm || showPomodoro
+                      ? Icons.calendar_month_rounded
+                      : Icons.timer_outlined),
+              label: Text(
+                  showStopwatch || showCountdown || showAlarm || showPomodoro
+                      ? '日历'
+                      : '秒表'),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+              ),
             ),
           ),
+          const SizedBox(width: 3),
+          IconButton(
+            icon: const Icon(Icons.picture_in_picture_alt_rounded),
+            tooltip: '迷你模式',
+            color: colorScheme.onSurfaceVariant,
+            onPressed: onMini,
+          ),
+          PopupMenuButton<_MoreAction>(
+            tooltip: '更多功能',
+            icon: const Icon(Icons.more_horiz_rounded),
+            onSelected: (action) {
+              switch (action) {
+                case _MoreAction.alarm:
+                  onToggleAlarm();
+                  break;
+                case _MoreAction.countdown:
+                  onToggleCountdown();
+                  break;
+                case _MoreAction.pomodoro:
+                  onTogglePomodoro();
+                  break;
+                case _MoreAction.capsule:
+                  onCapsule();
+                  break;
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: _MoreAction.alarm,
+                child: ListTile(
+                  leading: Icon(Icons.alarm_rounded),
+                  title: Text('闹钟'),
+                  dense: true,
+                ),
+              ),
+              PopupMenuItem(
+                value: _MoreAction.countdown,
+                child: ListTile(
+                  leading: Icon(Icons.hourglass_bottom_rounded),
+                  title: Text('倒计时'),
+                  dense: true,
+                ),
+              ),
+              PopupMenuItem(
+                value: _MoreAction.pomodoro,
+                child: ListTile(
+                  leading: Icon(Icons.spa_outlined),
+                  title: Text('番茄钟'),
+                  dense: true,
+                ),
+              ),
+              PopupMenuItem(
+                value: _MoreAction.capsule,
+                child: ListTile(
+                  leading: Icon(Icons.horizontal_rule_rounded),
+                  title: Text('计时胶囊'),
+                  dense: true,
+                ),
+              ),
+            ],
+          ),
+          IconButton(
+            tooltip: '窗口设置',
+            onPressed: onSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
         ],
       ),
     );
 
-    final clockPanel = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: isWide ? 40 : 18,
-        vertical: isWide ? 24 : 12,
-      ),
-      child: ClockWidget(use24Hour: use24Hour, showSeconds: showSeconds),
-    );
-
-    final calendarPanel = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: isWide ? 30 : 16,
-        vertical: isWide ? 20 : 10,
-      ),
-      child: CalendarWidget(autoUpdate: holidayAutoUpdate),
-    );
-
-    final Widget body;
-    if (isWide) {
-      body = Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(flex: 45, child: clockPanel),
-          const VerticalDivider(
-              width: 1, thickness: 1, indent: 24, endIndent: 24),
-          Expanded(flex: 55, child: calendarPanel),
-        ],
-      );
-    } else {
-      body = Column(
-        children: [
-          Expanded(flex: 45, child: clockPanel),
-          const Divider(height: 1, thickness: 1),
-          Expanded(flex: 55, child: calendarPanel),
-        ],
-      );
-    }
+    final Widget? secondaryFeature = showPomodoro
+        ? PomodoroView(
+            controller: pomodoro,
+            persistenceNotice: taskMigrationNotice,
+          )
+        : showAlarm
+            ? AlarmView(controller: alarms)
+            : showCountdown
+                ? CountdownView(controller: countdown)
+                : null;
 
     return Material(
       color: Colors.transparent,
-      child: _AuroraBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              header,
-              Expanded(
-                  child: showPomodoro
-                      ? Scaffold(
-                          backgroundColor: Colors.transparent,
-                          body: PomodoroView(
-                              controller: pomodoro,
-                              persistenceNotice: taskMigrationNotice))
-                      : showAlarm
-                          ? Scaffold(
-                              backgroundColor: Colors.transparent,
-                              body: AlarmView(controller: alarms))
-                          : showCountdown
-                              ? Scaffold(
-                                  backgroundColor: Colors.transparent,
-                                  body: CountdownView(controller: countdown),
-                                )
-                              : showStopwatch
-                                  ? StopwatchView(controller: stopwatch)
-                                  : body),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 迷你挂件：顶部状态栏、中间表盘、底部日期。窗口会吸附到右上角并置顶。
-class _MiniView extends StatefulWidget {
-  const _MiniView(
-      {required this.onExpand,
-      required this.use24Hour,
-      required this.showSeconds});
-
-  final VoidCallback onExpand;
-  final bool use24Hour;
-  final bool showSeconds;
-
-  @override
-  State<_MiniView> createState() => _MiniViewState();
-}
-
-class _MiniViewState extends State<_MiniView> {
-  DateTime _now = DateTime.now();
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  String get _formattedTime => formatClock(_now,
-      use24Hour: widget.use24Hour, showSeconds: widget.showSeconds);
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = 24.0;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      clipBehavior: Clip.antiAliasWithSaveLayer,
-      child: Material(
-        color: Colors.transparent,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _AuroraBackground(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black.withAlpha(64),
-                    borderRadius: BorderRadius.circular(radius),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!nativeBackdrop) const ColoredBox(color: GlassPalette.fallback),
+          SafeArea(
+            child: Column(
+              children: [
+                header,
+                Expanded(
+                  child: IndexedStack(
+                    index: secondaryFeature == null ? 0 : 1,
+                    children: [
+                      TickerMode(
+                        enabled: secondaryFeature == null,
+                        child: ClockWorkspace(
+                          clock: ClockWidget(
+                            use24Hour: use24Hour,
+                            showSeconds: showSeconds,
+                          ),
+                          calendar: CalendarWidget(
+                            autoUpdate: holidayAutoUpdate,
+                            controller: calendarController,
+                          ),
+                          stopwatch: StopwatchView(controller: stopwatch),
+                          showStopwatch: showStopwatch,
+                          nativeBackdrop: nativeBackdrop,
+                        ),
+                      ),
+                      TickerMode(
+                        enabled: secondaryFeature != null,
+                        child: secondaryFeature ?? const SizedBox.shrink(),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 32,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary.withAlpha(210),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                _formattedTime,
-                                style: TextStyle(
-                                  fontFamily: 'SF Mono',
-                                  fontFamilyFallback: const [
-                                    'Cascadia Mono',
-                                    'Consolas',
-                                    'Roboto Mono',
-                                    'monospace',
-                                  ],
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: colorScheme.onPrimary,
-                                  letterSpacing: 1.2,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _MiniActionButton(
-                          icon: Icons.close_rounded,
-                          tooltip: '关闭迷你时钟',
-                          onPressed: () => windowManager.close(),
-                        ),
-                        const SizedBox(width: 6),
-                        _MiniActionButton(
-                          icon: Icons.open_in_full_rounded,
-                          tooltip: '展开时钟',
-                          onPressed: widget.onExpand,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: DragToMoveArea(
-                        child: ClockWidget(
-                      showTimeChip: false,
-                      showDateChip: false,
-                      use24Hour: widget.use24Hour,
-                      showSeconds: widget.showSeconds,
-                    )),
-                  ),
-                  const SizedBox(height: 4),
-                  _MiniDateChip(now: _now),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _MiniActionButton extends StatelessWidget {
-  const _MiniActionButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withAlpha(24),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox.square(
-        dimension: 30,
-        child: IconButton(
-          icon: Icon(icon),
-          tooltip: tooltip,
-          iconSize: 16,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-          color: Colors.white.withAlpha(225),
-          onPressed: onPressed,
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniDateChip extends StatelessWidget {
-  const _MiniDateChip({required this.now});
-
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    final text = '${now.month}/${now.day} ${weekdays[now.weekday - 1]}';
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withAlpha(150),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withAlpha(60),
-          width: 1,
-        ),
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
+enum _MoreAction { alarm, countdown, pomodoro, capsule }
 
 class _GreetingHeader extends StatefulWidget {
   const _GreetingHeader();
@@ -1344,126 +1324,4 @@ class _GreetingHeaderState extends State<_GreetingHeader> {
       ],
     );
   }
-}
-
-/// 流动极光背景：深色底 + 三团缓慢漂移的柔光，给界面「活」起来的质感。
-class _AuroraBackground extends StatefulWidget {
-  const _AuroraBackground({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_AuroraBackground> createState() => _AuroraBackgroundState();
-}
-
-class _AuroraBackgroundState extends State<_AuroraBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 18),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        return Stack(
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.topCenter,
-                  radius: 1.35,
-                  colors: [Color(0xFF161B2B), Color(0xFF0F111A)],
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: CustomPaint(painter: _AuroraPainter(_controller.value)),
-            ),
-            widget.child,
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _AuroraPainter extends CustomPainter {
-  _AuroraPainter(this.t);
-
-  final double t;
-
-  static const _blobs = [
-    _Blob(
-        color: Color(0xFF7C83FF),
-        baseX: 0.22,
-        baseY: 0.24,
-        r: 0.52,
-        dx: 0.12,
-        dy: 0.06,
-        alpha: 38),
-    _Blob(
-        color: Color(0xFF3BE8C7),
-        baseX: 0.82,
-        baseY: 0.72,
-        r: 0.46,
-        dx: -0.1,
-        dy: -0.08,
-        alpha: 30),
-    _Blob(
-        color: Color(0xFFFF7B9C),
-        baseX: 0.72,
-        baseY: 0.18,
-        r: 0.34,
-        dx: -0.08,
-        dy: 0.1,
-        alpha: 22),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final phase = t * math.pi * 2;
-    for (final b in _blobs) {
-      final cx =
-          (b.baseX + b.dx * math.sin(phase)).clamp(0.0, 1.0) * size.width;
-      final cy =
-          (b.baseY + b.dy * math.cos(phase)).clamp(0.0, 1.0) * size.height;
-      final radius = b.r * math.max(size.width, size.height);
-      final paint = Paint()
-        ..color = b.color.withAlpha(b.alpha)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 90);
-      canvas.drawCircle(Offset(cx, cy), radius, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _AuroraPainter old) => old.t != t;
-}
-
-class _Blob {
-  const _Blob({
-    required this.color,
-    required this.baseX,
-    required this.baseY,
-    required this.r,
-    required this.dx,
-    required this.dy,
-    required this.alpha,
-  });
-
-  final Color color;
-  final double baseX;
-  final double baseY;
-  final double r;
-  final double dx;
-  final double dy;
-  final int alpha;
 }

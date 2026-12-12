@@ -1,6 +1,38 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+/// Keeps the last usable normal-window size when the user resizes into mini mode.
+Rect? updateFullWindowBounds(
+  Rect? previous,
+  Rect current, {
+  double miniThreshold = 380,
+}) {
+  if (isRestorableFullWindowBounds(current, miniThreshold: miniThreshold)) {
+    return current;
+  }
+  return previous != null &&
+          isRestorableFullWindowBounds(previous, miniThreshold: miniThreshold)
+      ? previous
+      : null;
+}
+
+bool isRestorableFullWindowBounds(
+  Rect bounds, {
+  double miniThreshold = 380,
+  double minimumHeight = 180,
+}) =>
+    bounds.isFinite &&
+    bounds.width > miniThreshold &&
+    bounds.height >= minimumHeight;
+
+bool canRestoreSavedWindowBounds(
+  Rect bounds, {
+  required bool miniMode,
+  double miniThreshold = 380,
+}) =>
+    miniMode ||
+    isRestorableFullWindowBounds(bounds, miniThreshold: miniThreshold);
+
 /// Constrains a saved window rectangle to the best matching visible work area.
 Rect keepWindowVisible(Rect bounds, List<Rect> workAreas) {
   final valid = workAreas

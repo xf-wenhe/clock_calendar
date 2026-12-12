@@ -7,19 +7,43 @@ import 'package:flutter/services.dart';
 
 import '../utils/chinese_holidays.dart';
 import '../services/holiday_data.dart';
+import '../theme/glass_theme.dart';
+
+/// Holds the visible month and selected date while the window swaps views.
+class CalendarController {
+  CalendarController({DateTime? initialDate}) {
+    final date = initialDate ?? DateTime.now();
+    _selectedDate = date;
+    _displayDate = date;
+  }
+
+  late DateTime _selectedDate;
+  late DateTime _displayDate;
+
+  DateTime get selectedDate => _selectedDate;
+  DateTime get displayDate => _displayDate;
+
+  void selectDate(DateTime date) => _selectedDate = date;
+  void showMonth(DateTime date) => _displayDate = date;
+}
 
 class CalendarWidget extends StatefulWidget {
-  const CalendarWidget({super.key, this.autoUpdate = true});
+  const CalendarWidget({
+    super.key,
+    this.autoUpdate = true,
+    this.controller,
+  });
 
   final bool autoUpdate;
+  final CalendarController? controller;
 
   @override
   State<CalendarWidget> createState() => _CalendarWidgetState();
 }
 
 class _CalendarWidgetState extends State<CalendarWidget> {
-  DateTime _selectedDate = DateTime.now();
-  DateTime _displayDate = DateTime.now();
+  late DateTime _selectedDate;
+  late DateTime _displayDate;
   final HolidayData _holidayData = HolidayData();
   final Set<int> _loadedYears = {};
   bool _updating = false;
@@ -31,6 +55,9 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _selectedDate = widget.controller?.selectedDate ?? now;
+    _displayDate = widget.controller?.displayDate ?? now;
     _loadYears(_displayDate.year);
     if (widget.autoUpdate) {
       _automaticUpdateTimer =
@@ -41,6 +68,13 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   @override
   void didUpdateWidget(covariant CalendarWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final now = DateTime.now();
+      _selectedDate = widget.controller?.selectedDate ?? now;
+      _displayDate = widget.controller?.displayDate ?? now;
+      _loadedYears.clear();
+      _loadYears(_displayDate.year);
+    }
     if (oldWidget.autoUpdate != widget.autoUpdate) {
       _automaticUpdateTimer?.cancel();
       _automaticUpdateTimer = widget.autoUpdate
@@ -145,8 +179,13 @@ class _CalendarWidgetState extends State<CalendarWidget> {
           final daysInMonth = _getDaysInMonth(_displayDate);
           final rows = ((firstDayOffset + daysInMonth + 6) ~/ 7);
 
-          final daySpacing = math.max(width * 0.02, 6).toDouble();
-          final headerSpacing = math.max(width * 0.025, 10).toDouble();
+          final compact = height < 540;
+          final daySpacing = math
+              .max(width * (compact ? 0.012 : 0.02), compact ? 4 : 6)
+              .toDouble();
+          final headerSpacing = math
+              .max(width * (compact ? 0.014 : 0.025), compact ? 8 : 10)
+              .toDouble();
           final crossAxisSpacing = daySpacing;
 
           // 关键修复：以可用「宽度」排 7 列，不再取 min(width, height) 把日历压成小方块。
@@ -154,19 +193,24 @@ class _CalendarWidgetState extends State<CalendarWidget> {
 
           // 估算非网格区域占用的高度，再用剩余高度反算每格尺寸，保证 6 行月历完整显示。
           final headerHeight = math.max(cellWidth * 0.46, 44).toDouble();
-          final weekdayHeight = cellWidth;
-          final infoHeight = math.max(cellWidth * 0.5, 56).toDouble();
+          final weekdayHeight =
+              compact ? 32.0 : (cellWidth * 0.4).clamp(32.0, 42.0).toDouble();
+          final infoHeight =
+              compact ? 44.0 : math.max(cellWidth * 0.5, 56).toDouble();
+          final footerHeight = compact ? 30.0 : 48.0;
           final nonGrid = headerHeight +
               weekdayHeight +
               infoHeight +
+              footerHeight +
               headerSpacing * 2 +
               daySpacing * 0.7;
           // 留 8px 安全余量，保证内容严格小于可用高度，平时完全不滚动（也避免浮点误差触发滚动条）。
           final availableGrid = math.max(height - nonGrid - 8, 0.0);
           final cellHeight = ((availableGrid - (rows - 1) * daySpacing) / rows)
               .clamp(30.0, 220.0);
-          final aspectRatio =
-              (cellWidth / cellHeight).clamp(0.5, 1.5).toDouble();
+          final aspectRatio = (cellWidth / cellHeight)
+              .clamp(0.5, compact ? 2.8 : 1.5)
+              .toDouble();
 
           // 文案随格子整体放大。
           final scale = (cellWidth / 52).clamp(0.95, 1.9).toDouble();
@@ -178,7 +222,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                 _buildHeader(colorScheme, width),
                 SizedBox(height: headerSpacing),
                 SizedBox(
-                  height: cellWidth,
+                  height: weekdayHeight,
                   child: _WeekdayHeader(
                     colorScheme: colorScheme,
                     scale: scale,
@@ -233,8 +277,14 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                     );
                   },
                 ),
-                SizedBox(height: headerSpacing),
-                _buildSelectedInfo(colorScheme, selectedInfo, width, cellWidth),
+                SizedBox(height: compact ? 8 : headerSpacing),
+                _buildSelectedInfo(
+                  colorScheme,
+                  selectedInfo,
+                  width,
+                  cellWidth,
+                  compact: compact,
+                ),
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                   Text(
                       _holidayData.hasYear(_displayDate.year)
@@ -243,6 +293,15 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                       style: const TextStyle(fontSize: 11)),
                   TextButton(
                       onPressed: _updating ? null : _updateYear,
+                      style: compact
+                          ? TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(0, 30),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                            )
+                          : null,
                       child: Text(_updating ? '更新中' : '更新数据')),
                   if (_updateStatus != null)
                     Text(_updateStatus!, style: const TextStyle(fontSize: 11)),
@@ -314,7 +373,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   }
 
   Widget _buildSelectedInfo(ColorScheme colorScheme, ChineseDayInfo info,
-      double width, double cellWidth) {
+      double width, double cellWidth,
+      {required bool compact}) {
     final weekday = const [
       '周一',
       '周二',
@@ -335,14 +395,15 @@ class _CalendarWidgetState extends State<CalendarWidget> {
     ].join(' · ');
     return _InfoCard(
         colorScheme: colorScheme,
+        compact: compact,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(date,
-              style:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
+              style: TextStyle(
+                  fontSize: compact ? 13 : 14, fontWeight: FontWeight.bold)),
+          SizedBox(height: compact ? 2 : 4),
           Text(
             details,
-            style: const TextStyle(fontSize: 11),
+            style: TextStyle(fontSize: compact ? 10 : 11),
           ),
         ]));
   }
@@ -350,6 +411,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   void _selectDate(int day) {
     setState(() {
       _selectedDate = DateTime(_displayDate.year, _displayDate.month, day);
+      widget.controller?.selectDate(_selectedDate);
     });
     HapticFeedback.lightImpact();
   }
@@ -359,6 +421,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
     setState(() {
       _selectedDate = now;
       _displayDate = now;
+      widget.controller?.selectDate(now);
+      widget.controller?.showMonth(now);
     });
     _loadYears(now.year);
   }
@@ -366,6 +430,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   void _previousMonth() {
     setState(() {
       _displayDate = DateTime(_displayDate.year, _displayDate.month - 1);
+      widget.controller?.showMonth(_displayDate);
     });
     _loadYears(_displayDate.year);
   }
@@ -373,6 +438,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   void _nextMonth() {
     setState(() {
       _displayDate = DateTime(_displayDate.year, _displayDate.month + 1);
+      widget.controller?.showMonth(_displayDate);
     });
     _loadYears(_displayDate.year);
   }
@@ -471,7 +537,7 @@ class _WeekdayCell extends StatelessWidget {
                   : colorScheme.error.withAlpha(175)
               : isDark
                   ? Colors.white.withAlpha(165)
-                  : const Color(0xFF8B95AD),
+                  : colorScheme.onSurfaceVariant.withAlpha(185),
           letterSpacing: 0.3,
         ),
       ),
@@ -569,24 +635,13 @@ class _DayCell extends StatelessWidget {
               : [
                   BoxShadow(
                     color: background.withAlpha(45),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
+                    blurRadius: 9,
+                    offset: const Offset(0, 3),
                   ),
                 ],
         ),
         child: Stack(
           children: [
-            if (officialDay != null)
-              Positioned(
-                  right: 4,
-                  top: 2,
-                  child: Text(officialDay!.isOffDay ? '休' : '班',
-                      style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: officialDay!.isOffDay
-                              ? Colors.redAccent
-                              : Colors.lightBlueAccent))),
             if (chipBackground != null)
               Positioned.fill(
                 child: DecoratedBox(
@@ -594,6 +649,23 @@ class _DayCell extends StatelessWidget {
                     color: chipBackground,
                     borderRadius:
                         BorderRadius.circular(_calendarCellBorderRadius),
+                  ),
+                ),
+              ),
+            if (officialDay != null)
+              Positioned(
+                right: 4,
+                top: 2,
+                child: Text(
+                  officialDay!.isOffDay ? '休' : '班',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected
+                        ? Colors.white.withAlpha(230)
+                        : officialDay!.isOffDay
+                            ? GlassPalette.holiday
+                            : GlassPalette.accentDeep,
                   ),
                 ),
               ),
@@ -640,8 +712,8 @@ class _DayCell extends StatelessWidget {
                             ],
                             fontSize: holidaySize,
                             fontWeight: FontWeight.w600,
-                            color: holidayColor ??
-                                textColor ??
+                            color: textColor ??
+                                holidayColor ??
                                 colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -686,10 +758,10 @@ class _HeaderButton extends StatelessWidget {
           height: buttonSize.toDouble(),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: colorScheme.primary.withAlpha(22),
+            color: colorScheme.surface.withAlpha(176),
             borderRadius: BorderRadius.circular(buttonSize / 2),
             border: Border.all(
-              color: colorScheme.primary.withAlpha(45),
+              color: colorScheme.primary.withAlpha(70),
               width: 1,
             ),
           ),
@@ -705,20 +777,25 @@ class _HeaderButton extends StatelessWidget {
 }
 
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.colorScheme, required this.child});
+  const _InfoCard({
+    required this.colorScheme,
+    required this.child,
+    this.compact = false,
+  });
 
   final ColorScheme colorScheme;
   final Widget child;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, compact ? 6 : 12, 16, compact ? 6 : 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF252A3B),
-        borderRadius: BorderRadius.circular(18),
+        color: colorScheme.surface.withAlpha(188),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.white.withAlpha(24),
+          color: colorScheme.outlineVariant.withAlpha(110),
           width: 1,
         ),
       ),
