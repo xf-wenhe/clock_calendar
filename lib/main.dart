@@ -33,6 +33,8 @@ import 'theme/glass_theme.dart';
 import 'widgets/clock_workspace.dart';
 import 'widgets/mini_clock_view.dart';
 
+bool _earlyNativeBackdropConfigured = false;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
@@ -55,6 +57,22 @@ void main() async {
     }
   });
   await windowManager.ensureInitialized();
+  const useNativeBackdrop = bool.fromEnvironment(
+      'CLOCK_CALENDAR_NATIVE_BACKDROP',
+      defaultValue: true);
+  const useLegacyAcrylic =
+      bool.fromEnvironment('CLOCK_CALENDAR_LEGACY_ACRYLIC');
+  if (Platform.isWindows && (useNativeBackdrop || useLegacyAcrylic)) {
+    try {
+      await windowManager.setBackgroundColor(Colors.transparent);
+      _earlyNativeBackdropConfigured = await WindowGlass().apply(
+        enabled: true,
+        legacyAccentAcrylic: useLegacyAcrylic,
+      );
+    } catch (_) {
+      _earlyNativeBackdropConfigured = false;
+    }
+  }
   runApp(const ClockCalendarApp());
 }
 
@@ -152,10 +170,11 @@ class _AppShellState extends State<_AppShell>
   static const double _miniSize = 260;
   static const double _enterMiniWidth = 380;
   static const double _exitMiniWidth = 470;
-  // Flutter 3.16's child HWND did not show desktop blur in the Windows probe.
-  // Keep the readable fallback until a renderer/build is visually verified.
-  static const bool _useExperimentalNativeBackdrop =
-      bool.fromEnvironment('CLOCK_CALENDAR_NATIVE_BACKDROP');
+  // Initialize DWM before the first Flutter frame. Unsupported systems keep
+  // the readable opaque surfaces when the native channel rejects the backdrop.
+  static const bool _useNativeBackdrop = bool.fromEnvironment(
+      'CLOCK_CALENDAR_NATIVE_BACKDROP',
+      defaultValue: true);
   static const bool _useLegacyAccentAcrylic =
       bool.fromEnvironment('CLOCK_CALENDAR_LEGACY_ACRYLIC');
 
@@ -171,6 +190,7 @@ class _AppShellState extends State<_AppShell>
   @override
   void initState() {
     super.initState();
+    _nativeBackdropConfigured = _earlyNativeBackdropConfigured;
     final base = widget.dataDirectory?.path ??
         Platform.environment['LOCALAPPDATA'] ??
         Directory.systemTemp.path;
@@ -357,7 +377,7 @@ class _AppShellState extends State<_AppShell>
   }
 
   Future<void> _configureWindowBackdrop() async {
-    if (!_useExperimentalNativeBackdrop && !_useLegacyAccentAcrylic) {
+    if (!_useNativeBackdrop && !_useLegacyAccentAcrylic) {
       await _setTransparentWindowForFlutterFallback();
       if (mounted && _nativeBackdropConfigured) {
         setState(() => _nativeBackdropConfigured = false);

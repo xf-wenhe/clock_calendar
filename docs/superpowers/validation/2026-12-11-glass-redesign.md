@@ -9,7 +9,7 @@
 
 - `flutter analyze`：通过，无问题。
 - `flutter test`：本轮通过，116 项，覆盖窗口尺寸边界、DWM 通道参数、胶囊对比度与隐藏刷新、托盘事件链和原有计时功能。
-- `flutter build windows --release`：通过，生成 `build/windows/x64/runner/Release/clock_calendar_app.exe`。
+- 同源码隔离 Release 构建：通过。主目录 Release 重链被仍在运行的生产 EXE 锁定，报 `LNK1104`；生产应用保持运行，未中断其暂停倒计时。
 - `git diff --check`：通过；Git 仅提示部分旧 Dart/生成文件的 LF/CRLF 转换。
 - Windows Release 构建编译了 DWM 与 Accent Acrylic 原生路径。胶囊可读性修复后，在隔离克隆中又构建并运行了最新 Release；MSBuild 仅提示临时目录不适合增量构建，构建成功。
 
@@ -43,11 +43,11 @@ $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 
 ## 桌面背景材质
 
-Windows build 26200 的实机探针分别尝试 DWM System Backdrop 和 legacy `ACCENT_ENABLE_ACRYLICBLURBEHIND`。两种 API 路径都未让 Flutter 子表面透出高对比动态测试文字；API 返回成功不代表最终像素显示材质。
+Windows 11 Pro build 26200 的隔离 Release 实机验收使用了全屏黑、白、灰、粉、蓝动态条纹。DWM `DWMSBT_TRANSIENTWINDOW` 将条纹颜色模糊后显示在 Flutter 透明区域；关闭 DWM 后同一区域由不透明冰蓝回退覆盖。上游 `flutter_acrylic` 的官方 Acrylic 路径也在同一主机通过该条纹验收。
 
-默认 Release 保持可读的不透明冰蓝回退。实验路径分别用 `--dart-define=CLOCK_CALENDAR_NATIVE_BACKDROP=true` 和 `--dart-define=CLOCK_CALENDAR_LEGACY_ACRYLIC=true` 显式启用，均不默认打开。
+验证发现首帧前配置 DWM、按上游顺序清理 accent 并扩展 DWM frame，且不设置 `DWMWA_REDIRECTIONBITMAP_ALPHA` 属性，能让系统 Acrylic 正常参与 Flutter 窗口合成。caption color 与 immersive dark mode 属可选属性，失败时继续应用 backdrop。默认配置启用 DWM System Backdrop；低于支持 build、通道缺失或 DWM 拒绝时使用可读的不透明回退。legacy `ACCENT_ENABLE_ACRYLICBLURBEHIND` 仍可通过 `--dart-define=CLOCK_CALENDAR_LEGACY_ACRYLIC=true` 显式选择。
 
-当前原项目目录已完成默认配置发布构建。DWM 真实背景纹理仍未达到目标，需要能呈现窗口后方内容的 Flutter/Windows 合成方案。
+完整应用 Release 的高对比条纹验证通过；现存主目录 Release EXE 正在生产进程中运行，因此更新后的主目录 EXE 尚未重链。相同源码在隔离 worktree 构建通过。两张已保存应用截图来自此前的不透明回退配置；动态条纹实测未保存原始屏幕截图。
 
 ## 截图
 

@@ -17,7 +17,7 @@
 - [x] 独立调查可并行；main.dart 由主代理统一整合，同一文件不让多个执行者同时修改。
 - [x] 新的窗口能力协议、页面切换、生命周期、尺寸和键盘行为先写失败测试。纯配色、阴影和字体通过实际截图验收，不编写重复实现的测试。
 - [x] 不升级 Flutter、不修改引擎、不用壁纸截图冒充实时桌面模糊、不移植 GPL 代码或受限字体。
-- [x] 原生效果在当前 Flutter Runner 未通过视觉验证；已记录证据，默认关闭效果并使用明确回退。
+- [x] 原生效果先经高对比条纹实机探针验证；确认 Windows 11 DWM Acrylic 可透出模糊后的桌面颜色后，默认启用。DWM 不支持或配置失败时使用不透明回退。
 
 ## 文件责任
 
@@ -77,7 +77,7 @@ flutter test
 **新增：** window_glass Dart/C++ 文件、test/window_glass_test.dart。
 **修改：** windows/runner/flutter_window.h、flutter_window.cpp、CMakeLists.txt。任务 7 接入 AppShell。
 
-- [x] 核对官方 API：使用 [DWMWA_SYSTEMBACKDROP_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute)、[DWM_SYSTEMBACKDROP_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type)、[DwmExtendFrameIntoClientArea](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmextendframeintoclientarea)。系统 backdrop 从 Windows 11 build 22621 起受支持；alpha 属性从 build 26100 起受支持并要求预乘 alpha。使用 `DWMSBT_TRANSIENTWINDOW`；HRESULT 不代表最终材质可见。
+- [x] 核对官方 API：使用 [DWMWA_SYSTEMBACKDROP_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute)、[DWM_SYSTEMBACKDROP_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type)、[DwmExtendFrameIntoClientArea](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmextendframeintoclientarea)。Windows 11 build 22621 起支持 system backdrop；使用 `DWMSBT_TRANSIENTWINDOW`。未设置 build 26100 才支持的 redirection alpha 属性。HRESULT 不代表最终像素效果，需实机确认。
 
 - [x] 先写通道测试，固定名称 clock_calendar_app/window_glass，方法 apply，参数 enabled。覆盖 true、false、null、缺失插件、PlatformException 并清理 handler。
 
@@ -117,7 +117,7 @@ class WindowGlass {
 }
 ~~~
 
-- [x] C++ helper 暴露 `bool ApplyWindowGlass(HWND window, bool enabled) noexcept`。检查有效 HWND、build、composition、alpha、frame 与 HRESULT；失败时回滚。MSVC 14.44、SDK 10.0.22621.0 `/W4 /WX` 单文件编译通过。
+- [x] C++ helper 暴露 `bool ApplyWindowGlass(HWND window, bool enabled) noexcept`。检查 HWND、系统 build、composition、frame 与 backdrop HRESULT；可选 caption 属性失败不会关闭 backdrop。DWM 配置在 Flutter 首帧前执行。MSVC 14.44、SDK 10.0.22621.0 `/W4 /WX` Release 编译通过。
 
 ~~~cpp
 const DWM_SYSTEMBACKDROP_TYPE backdrop =
@@ -130,7 +130,7 @@ const HRESULT result = DwmSetWindowAttribute(
 
 - [x] FlutterWindow::OnCreate 注册 MethodChannel 并校验参数；销毁时先解绑。DWM 合成变化后重试并通知 Dart。状态命名表示 API 配置接受，不代表像素渲染已确认。
 
-- [x] 当前 Windows 11 build 26200 探针中，DWM API 接受设置，但后方窗口文字仍清晰，未证明动态模糊。默认关闭原生 tint 并使用不透明回退；保留显式实验 dart-define。未修改 SDK 或 region 策略。
+- [x] Windows 11 build 26200 Release 高对比条纹验收通过：透明面板间隙可见背景色，文字条纹经 DWM Acrylic 模糊；使用系统 backdrop 前先清理 accent、扩展 DWM frame，并在首帧前应用。系统不支持或 API 失败时保留不透明回退。未修改 Flutter 引擎或 region 策略。
 
 - [x] 重跑通道测试；[验证记录](../validation/2026-12-11-glass-redesign.md)区分 API 接受状态与实机像素效果。
 
@@ -158,7 +158,7 @@ abstract final class GlassPalette {
 
 - [x] 移除旧 Aurora 背景与无用 import。默认回退由 Flutter 绘制并保持窗口圆角透明；设置和次级功能使用浅色主题。
 
-- [x] 用亮、暗、彩色条纹及动态高对比文字检查默认回退和两种原生材质实验；原生路径未呈现背景纹理，默认保持不透明回退。
+- [x] 用亮、暗、彩色条纹及动态高对比文字检查默认回退与 DWM Acrylic；Windows 11 Release 的透明面板间隙透出经 DWM 模糊的桌面颜色，回退路径仍保持不透明和可读。
 
 ## 任务 4 方形外框刻度与平滑扫秒
 
@@ -282,7 +282,7 @@ flutter test test/mini_clock_view_test.dart test/window_bounds_test.dart test/wi
 
 - [x] 主工作区、迷你视图接线完成；闹钟/倒计时/番茄钟/计时胶囊保留在更多功能，导航回归通过。
 
-- [x] FlutterWindow 通道与 AppShell 回退接线完成。默认使用不透明 Flutter surfaces；DWM System Backdrop 与 legacy Accent Acrylic 实验路径都要求显式 dart-define。
+- [x] FlutterWindow 通道与 AppShell 回退接线完成。DWM System Backdrop 默认启用；legacy Accent Acrylic 仍需显式 dart-define。首次 DWM 配置移到 `runApp` 前，避免窗口先以不透明回退绘制首帧。
 - [x] AppShell 管理 DWM 配置状态并在窗口形态切换后应用；API 状态清楚表示配置接受，失败使用 Flutter fallback。
 
 - [x] 异步生命周期、窗口切换串行保护、通道解绑已实现。
@@ -315,7 +315,7 @@ git diff --check
 - [x] Release 实测 800 × 700 窄窗纵向重排、760 × 520 短窗滚动；月份网格可完整查看。
 - [x] 模拟旧的 136 px 损坏主窗偏好后重启，release 回退到约 1106 × 753 默认尺寸；测试后恢复原偏好。
 
-- [x] 实测 DWM 请求接受但后方文字仍清晰；记录后默认禁用原生 tint，使用可读 fallback。系统 build 与 API/视觉结果分开记录。
+- [x] Windows 11 build 26200 实测默认 DWM Acrylic；高对比动态条纹在透明区域透出模糊后的颜色。关闭 DWM 能力后确认 Flutter 不透明回退仍可读。系统版本、API 结果和像素验证分别记录。
 
 - [x] 进入/展开迷你至少 5 次；Tab/Enter 与 hover 有效。修复后 release 实测拖动与展开返回。
 - [x] 主窗口保存尺寸跨重启恢复。
@@ -324,11 +324,11 @@ git diff --check
 
 - [x] 实机启动/计圈并跨日历与迷你检查累计；月份导航、农历、节气、节日显示正常；设置与次级功能回归通过。
 
-- [x] 对照 GitHub 第 2 款参考复核方形表盘、外框刻度、四向数字、玻璃高光和青蓝秒针；亮暗高对比背景上的文字可读，连续扫秒正常。原生背景模糊实验无可见纹理，默认保留不透明回退。
+- [x] 对照 GitHub 第 2 款参考复核方形表盘、外框刻度、四向数字、玻璃高光和青蓝秒针；亮暗高对比背景上的文字可读，连续扫秒正常。DWM Acrylic 实机条纹验证见验证记录。
 
 - [x] 使用 open-code-review-delegate 覆盖审查并修复布局、日历对比度、导航文案、动画停刷、迷你拖动字级和生命周期缺陷；最终分析/测试通过。
 
-- [x] 更新计划与验证记录；当前收尾后 `flutter analyze`、116 项 `flutter test`、Windows Release build 与 `git diff --check` 均通过。修复窗口 bounds 的异步竞态、native DPI region 缓存，并优化胶囊对比度与隐藏刷新。
+- [x] 更新计划与验证记录；当前收尾后 `flutter analyze`、116 项 `flutter test`、隔离 Windows Release build 与 `git diff --check` 均通过。修复窗口 bounds 异步竞态、native DPI region 缓存、胶囊对比度与隐藏刷新，并让 DWM Acrylic 在首帧前初始化。
 
 ## 依赖顺序
 
