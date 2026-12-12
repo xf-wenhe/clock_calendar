@@ -267,7 +267,7 @@ flutter test test/clock_workspace_test.dart test/calendar_navigation_test.dart t
 - [x] 迷你视图显示单处表盘、数字时间、日期；按钮独立响应，不拦截表盘拖动。
 - [x] 鼠标主键按下表盘立即请求原生窗口移动。Widget 测试验证调用顺序，Windows release 实测窗口从 x=1660 移到 x=1610。
 
-- [x] 实机验证 260 × 260 迷你窗、圆角 region、置顶、右上定位、主窗口 bounds 恢复，以及 360 × 100 倒计时胶囊暂停/展开。
+- [x] 实机验证 260 × 260 迷你窗、圆角 region、置顶、右上定位、主窗口 bounds 恢复，以及 360 × 100 高对比倒计时胶囊暂停/展开。
 - [ ] 多屏/DPI 下实机确认圆角与位置变化；当前主机只有一台显示器。Explorer 通知区真实图标恢复仍需手动验收。
 
 - [x] 运行迷你窗、窗口 bounds、偏好和计时胶囊回归：
@@ -300,7 +300,7 @@ flutter test test/widget_test.dart test/clock_workspace_test.dart test/mini_cloc
 **新增：** docs/superpowers/validation/2026-12-11-glass-redesign.md。
 **截图：** screenshots/clock-calendar-glass-final/，仅本次实际应用截图。
 
-- [x] Dart 格式化、`flutter analyze`、`flutter test`、Windows release build、`git diff --check` 全通过；收尾后 114 项测试。
+- [x] Dart 格式化、`flutter analyze`、`flutter test`、Windows release build、`git diff --check` 全通过；收尾后 116 项测试。
 
 ~~~powershell
 flutter analyze
@@ -328,7 +328,7 @@ git diff --check
 
 - [x] 使用 open-code-review-delegate 覆盖审查并修复布局、日历对比度、导航文案、动画停刷、迷你拖动字级和生命周期缺陷；最终分析/测试通过。
 
-- [x] 更新计划与验证记录；当前收尾后 `flutter analyze`、114 项 `flutter test`、Windows Release build 与 `git diff --check` 均通过。修复窗口 bounds 的异步竞态，并让 native region 在 DPI 变化时重新计算。
+- [x] 更新计划与验证记录；当前收尾后 `flutter analyze`、116 项 `flutter test`、Windows Release build 与 `git diff --check` 均通过。修复窗口 bounds 的异步竞态、native DPI region 缓存，并优化胶囊对比度与隐藏刷新。
 
 ## 依赖顺序
 

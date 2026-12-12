@@ -8,10 +8,10 @@
 ## 结果
 
 - `flutter analyze`：通过，无问题。
-- `flutter test`：本轮通过，114 项，覆盖窗口尺寸边界、DWM 通道参数、胶囊、托盘事件链和原有计时功能。
+- `flutter test`：本轮通过，116 项，覆盖窗口尺寸边界、DWM 通道参数、胶囊对比度与隐藏刷新、托盘事件链和原有计时功能。
 - `flutter build windows --release`：通过，生成 `build/windows/x64/runner/Release/clock_calendar_app.exe`。
 - `git diff --check`：通过；Git 仅提示部分旧 Dart/生成文件的 LF/CRLF 转换。
-- Windows Release 构建同时编译了 DWM 与 Accent Acrylic 原生路径。
+- Windows Release 构建编译了 DWM 与 Accent Acrylic 原生路径。胶囊可读性修复后，在隔离克隆中又构建并运行了最新 Release；MSBuild 仅提示临时目录不适合增量构建，构建成功。
 
 Flutter 需要 Android SDK 探测变量才能在此主机启动；验证只在命令进程设置空探测路径，没有更改 Flutter SDK 或项目依赖：
 
@@ -36,7 +36,7 @@ $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 - 主窗口保存尺寸跨重启恢复已验证。异步保存增加几何版本守卫，拒绝在主窗/迷你窗切换后保存旧 bounds；短窗不会覆盖最后一个可恢复主窗尺寸。
 - Windows Release 实机开启“关闭到托盘”后点击关闭，窗口隐藏且进程继续运行。Explorer 通知区图标的恢复点击还需手动验收；Widget 集成测试另覆盖 tray callback 的显示与 focus。
 - 迷你窗口实测为 260 × 260、右上定位并保持置顶；展开后恢复完整窗口。真实动态高对比背景上确认圆角 region 生效，迷你表盘只显示一处时间和一处日期。
-- 使用隔离副本验证 360 × 100 倒计时胶囊：开始后自动收缩，暂停后展开恢复倒计时页。生产实例原有暂停倒计时未修改。
+- 使用隔离副本验证 360 × 100 倒计时胶囊：开始后自动收缩，浅色表面、深色读数和操作按钮清晰；暂停后展开恢复倒计时页。隐藏时停止 UI 刷新，恢复后即时显示累计读数。生产实例原有暂停倒计时未修改。
 - 本机只连接一台 1920 × 1080 显示器，不能实测跨显示器 DPI。原生 region 缓存已加入 DPI 值，使同物理尺寸下 DPI 改变也重建圆角。
 - 代码审查修复了迷你表盘四向数字的二次缩放，并拒绝恢复高度不足 180 logical px 的损坏主窗口尺寸。
 - 秒表使用 Windows `GetTickCount64`，单测模拟 8 小时休眠跳变；用户本轮选择暂不让电脑睡眠，因此真实睡眠/唤醒仍未实测。

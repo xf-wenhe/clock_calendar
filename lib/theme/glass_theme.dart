@@ -5,7 +5,7 @@ abstract final class GlassPalette {
   static const accent = Color(0xFF42C2E3);
   static const accentDeep = Color(0xFF197F9F);
   static const ink = Color(0xFF18364B);
-  static const mutedInk = Color(0xFF607B8D);
+  static const mutedInk = Color(0xFF49687A);
   static const ice = Color(0xFFF2FAFD);
   static const fallback = Color(0xFFF0F6F9);
   static const fallbackRaised = Color(0xFFFAFCFD);
