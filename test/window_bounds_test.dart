@@ -11,6 +11,26 @@ void main() {
       previous,
     );
   });
+  test('连续收到窄窗口和短窗口尺寸时仍保留完整窗口尺寸', () {
+    const previous = Rect.fromLTWH(40, 60, 1100, 720);
+    const narrow = Rect.fromLTWH(40, 60, 360, 720);
+    const short = Rect.fromLTWH(40, 60, 1100, 120);
+
+    final afterNarrow = updateFullWindowBounds(previous, narrow);
+    final afterShort = updateFullWindowBounds(afterNarrow, short);
+
+    expect(afterNarrow, previous);
+    expect(afterShort, previous);
+  });
+  test('当前尺寸无效且旧尺寸也无效时不产生可恢复主窗口', () {
+    const invalidPrevious = Rect.fromLTWH(0, 0, 360, 120);
+    const invalidCurrent = Rect.fromLTWH(0, 0, 340, 100);
+
+    expect(
+      updateFullWindowBounds(invalidPrevious, invalidCurrent),
+      isNull,
+    );
+  });
   test('拒绝把过窄的损坏尺寸当作可恢复主窗口', () {
     const corrupted = Rect.fromLTWH(1144, 74, 136, 720);
     expect(isRestorableFullWindowBounds(corrupted), isFalse);

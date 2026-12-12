@@ -68,8 +68,23 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
+        const auto legacy_acrylic_entry = argument_map->find(
+            flutter::EncodableValue(std::string("legacyAccentAcrylic")));
+        const auto* legacy_acrylic =
+            legacy_acrylic_entry == argument_map->end()
+                ? nullptr
+                : std::get_if<bool>(&legacy_acrylic_entry->second);
+        if (legacy_acrylic_entry != argument_map->end() &&
+            legacy_acrylic == nullptr) {
+          result->Error("invalid_arguments",
+                        "legacyAccentAcrylic must be a boolean value.");
+          return;
+        }
+
         window_glass_has_request_ = true;
         window_glass_requested_ = *enabled;
+        window_glass_legacy_acrylic_ = legacy_acrylic != nullptr &&
+                                       *legacy_acrylic;
         ReapplyWindowGlass();
         result->Success(
             flutter::EncodableValue(window_glass_configured_));
@@ -133,7 +148,8 @@ void FlutterWindow::ReapplyWindowGlass() {
     return;
   }
 
-  const bool accepted = ApplyWindowGlass(GetHandle(), window_glass_requested_);
+  const bool accepted = ApplyWindowGlass(GetHandle(), window_glass_requested_,
+                                         window_glass_legacy_acrylic_);
   const bool configured = window_glass_requested_ && accepted;
   if (!window_glass_state_known_ || window_glass_configured_ != configured) {
     ReportWindowGlassState(configured);

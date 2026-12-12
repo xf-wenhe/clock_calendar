@@ -124,6 +124,7 @@ class _AppShellState extends State<_AppShell>
   bool _windowVisible = true;
   bool _restoringWindow = false;
   bool _switchingWindow = false;
+  int _windowGeometryVersion = 0;
   Rect? _fullBounds;
   Timer? _windowSaveTimer;
   Timer? _displayPollTimer;
@@ -155,6 +156,8 @@ class _AppShellState extends State<_AppShell>
   // Keep the readable fallback until a renderer/build is visually verified.
   static const bool _useExperimentalNativeBackdrop =
       bool.fromEnvironment('CLOCK_CALENDAR_NATIVE_BACKDROP');
+  static const bool _useLegacyAccentAcrylic =
+      bool.fromEnvironment('CLOCK_CALENDAR_LEGACY_ACRYLIC');
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
@@ -270,6 +273,7 @@ class _AppShellState extends State<_AppShell>
         widget.initialWindowPreferences?.toMap() ?? await _windowStore.load();
     if (!mounted) return;
     final prefs = WindowPreferences.fromMap(saved ?? {});
+    _windowGeometryVersion++;
     _restoringWindow = true;
     _closeToTray = prefs.closeToTray;
     _alwaysOnTop = prefs.alwaysOnTop;
@@ -353,7 +357,7 @@ class _AppShellState extends State<_AppShell>
   }
 
   Future<void> _configureWindowBackdrop() async {
-    if (!_useExperimentalNativeBackdrop) {
+    if (!_useExperimentalNativeBackdrop && !_useLegacyAccentAcrylic) {
       await _setTransparentWindowForFlutterFallback();
       if (mounted && _nativeBackdropConfigured) {
         setState(() => _nativeBackdropConfigured = false);
@@ -363,7 +367,10 @@ class _AppShellState extends State<_AppShell>
     var configured = false;
     try {
       await windowManager.setBackgroundColor(Colors.transparent);
-      configured = await _windowGlass.apply(enabled: true);
+      configured = await _windowGlass.apply(
+        enabled: true,
+        legacyAccentAcrylic: _useLegacyAccentAcrylic,
+      );
     } catch (_) {
       configured = false;
     }
@@ -421,9 +428,32 @@ class _AppShellState extends State<_AppShell>
   }
 
   Future<void> _saveWindow() async {
+    if (_restoringWindow || _switchingWindow) return;
+    final geometryVersion = _windowGeometryVersion;
     try {
       final bounds = await windowManager.getBounds();
-      if (!_isMini) _fullBounds = bounds;
+      // A mode switch can finish while getBounds is in flight. Discard that
+      // sample instead of pairing old geometry with the new window mode.
+      if (!mounted ||
+          _restoringWindow ||
+          _switchingWindow ||
+          geometryVersion != _windowGeometryVersion) {
+        return;
+      }
+      if (!_isMini) {
+        _fullBounds = updateFullWindowBounds(
+          _fullBounds,
+          bounds,
+          miniThreshold: _enterMiniWidth,
+        );
+      }
+      final savedBounds = !_isMini &&
+              !isRestorableFullWindowBounds(
+                bounds,
+                miniThreshold: _enterMiniWidth,
+              )
+          ? _fullBounds ?? Rect.fromLTWH(bounds.left, bounds.top, 1120, 760)
+          : bounds;
       _windowStore.save(WindowPreferences(
               closeToTray: _closeToTray,
               alwaysOnTop: _alwaysOnTop,
@@ -434,7 +464,7 @@ class _AppShellState extends State<_AppShell>
               autoCapsule: _autoCapsule,
               holidayAutoUpdate: _holidayAutoUpdate,
               mini: _isMini,
-              bounds: bounds,
+              bounds: savedBounds,
               fullBounds: _fullBounds)
           .toMap());
     } catch (_) {}
@@ -848,7 +878,14 @@ class _AppShellState extends State<_AppShell>
 
   Future<void> _evaluateSize() async {
     if (_switchingWindow || _restoringWindow) return;
+    final geometryVersion = _windowGeometryVersion;
     final size = await windowManager.getSize();
+    if (!mounted ||
+        _switchingWindow ||
+        _restoringWindow ||
+        geometryVersion != _windowGeometryVersion) {
+      return;
+    }
     if (!_isMini && size.width <= _enterMiniWidth) {
       _enterMini();
     } else if (_isMini && size.width >= _exitMiniWidth) {
@@ -859,6 +896,7 @@ class _AppShellState extends State<_AppShell>
   Future<void> _enterMini(
       {bool capsule = false, bool preferPomodoro = false}) async {
     if (_isMini || _switchingWindow) return;
+    _windowGeometryVersion++;
     _switchingWindow = true;
     try {
       final currentBounds = await windowManager.getBounds();
@@ -894,6 +932,7 @@ class _AppShellState extends State<_AppShell>
 
   Future<void> _exitMini() async {
     if (!_isMini || _switchingWindow) return;
+    _windowGeometryVersion++;
     _switchingWindow = true;
     try {
       setState(() {

@@ -103,6 +103,7 @@ class Win32Window {
   bool mini_window_region_enabled_ = false;
   int mini_window_region_width_ = 0;
   int mini_window_region_height_ = 0;
+  UINT mini_window_region_dpi_ = 0;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_

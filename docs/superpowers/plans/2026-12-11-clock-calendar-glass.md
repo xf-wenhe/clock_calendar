@@ -13,7 +13,7 @@
 ## 执行边界
 
 - [x] 不清理现有未跟踪脚本、旧设计、截图和临时目录；只定向编辑与暂存本次文件。
-- [ ] 按 using-git-worktrees 核对隔离状态和用户偏好。需要手动 worktree 时使用 C:/Users/xiafeng/.codex/worktrees/glass-redesign/clock_calendar_app，创建后关联当前聊天；不重复创建隔离环境。
+- [x] 核对 worktree：交付目录位于 `main`，已有隔离 worktree `codex/glass-redesign`；当前收尾在交付目录，不新建重复 worktree。
 - [x] 独立调查可并行；main.dart 由主代理统一整合，同一文件不让多个执行者同时修改。
 - [x] 新的窗口能力协议、页面切换、生命周期、尺寸和键盘行为先写失败测试。纯配色、阴影和字体通过实际截图验收，不编写重复实现的测试。
 - [x] 不升级 Flutter、不修改引擎、不用壁纸截图冒充实时桌面模糊、不移植 GPL 代码或受限字体。
@@ -158,7 +158,7 @@ abstract final class GlassPalette {
 
 - [x] 移除旧 Aurora 背景与无用 import。默认回退由 Flutter 绘制并保持窗口圆角透明；设置和次级功能使用浅色主题。
 
-- [ ] 单独查看亮/暗/复杂背景上的表面与文字。此步骤仅样式验证，不新增实现镜像测试。
+- [x] 用亮、暗、彩色条纹及动态高对比文字检查默认回退和两种原生材质实验；原生路径未呈现背景纹理，默认保持不透明回退。
 
 ## 任务 4 方形外框刻度与平滑扫秒
 
@@ -267,9 +267,10 @@ flutter test test/clock_workspace_test.dart test/calendar_navigation_test.dart t
 - [x] 迷你视图显示单处表盘、数字时间、日期；按钮独立响应，不拦截表盘拖动。
 - [x] 鼠标主键按下表盘立即请求原生窗口移动。Widget 测试验证调用顺序，Windows release 实测窗口从 x=1660 移到 x=1610。
 
-- [ ] 保持 260 × 260、24 logical px 外圆角、置顶、右上定位及完整窗口 bounds 恢复。实机确认 native region 与透明圆角不冲突，计时胶囊切换依旧可用。
+- [x] 实机验证 260 × 260 迷你窗、圆角 region、置顶、右上定位、主窗口 bounds 恢复，以及 360 × 100 倒计时胶囊暂停/展开。
+- [ ] 多屏/DPI 下实机确认圆角与位置变化；当前主机只有一台显示器。Explorer 通知区真实图标恢复仍需手动验收。
 
-- [ ] 运行：
+- [x] 运行迷你窗、窗口 bounds、偏好和计时胶囊回归：
 
 ~~~powershell
 flutter test test/mini_clock_view_test.dart test/window_bounds_test.dart test/window_preferences_test.dart test/timer_capsule_test.dart
@@ -281,7 +282,7 @@ flutter test test/mini_clock_view_test.dart test/window_bounds_test.dart test/wi
 
 - [x] 主工作区、迷你视图接线完成；闹钟/倒计时/番茄钟/计时胶囊保留在更多功能，导航回归通过。
 
-- [x] FlutterWindow 通道与 AppShell 回退接线完成。默认使用不透明 Flutter surfaces；实验 DWM 路径要求显式 dart-define。
+- [x] FlutterWindow 通道与 AppShell 回退接线完成。默认使用不透明 Flutter surfaces；DWM System Backdrop 与 legacy Accent Acrylic 实验路径都要求显式 dart-define。
 - [x] AppShell 管理 DWM 配置状态并在窗口形态切换后应用；API 状态清楚表示配置接受，失败使用 Flutter fallback。
 
 - [x] 异步生命周期、窗口切换串行保护、通道解绑已实现。
@@ -299,7 +300,7 @@ flutter test test/widget_test.dart test/clock_workspace_test.dart test/mini_cloc
 **新增：** docs/superpowers/validation/2026-12-11-glass-redesign.md。
 **截图：** screenshots/clock-calendar-glass-final/，仅本次实际应用截图。
 
-- [x] Dart 格式化、`flutter analyze`、`flutter test`、Windows release build、`git diff --check` 全通过；本轮审查修复后 109 项测试。
+- [x] Dart 格式化、`flutter analyze`、`flutter test`、Windows release build、`git diff --check` 全通过；收尾后 114 项测试。
 
 ~~~powershell
 flutter analyze
@@ -318,16 +319,16 @@ git diff --check
 
 - [x] 进入/展开迷你至少 5 次；Tab/Enter 与 hover 有效。修复后 release 实测拖动与展开返回。
 - [x] 主窗口保存尺寸跨重启恢复。
-- [ ] 关闭到托盘后的恢复、迷你透明圆角与 native region 组合未实机验证；多屏/DPI、系统休眠未执行则标“未验证”。
+- [x] 实测关闭到托盘会隐藏窗口并保留进程；迷你透明窗口与 native region 的圆角组合实测通过。
+- [ ] Explorer 通知区图标恢复点击待手动验收；用户本轮选择暂不睡眠，多屏/DPI 待连接第二显示器后实测。
 
 - [x] 实机启动/计圈并跨日历与迷你检查累计；月份导航、农历、节气、节日显示正常；设置与次级功能回归通过。
 
-- [ ] 对照 GitHub 第 2 款参考的方形轮廓、外框刻度、四向数字、玻璃高光和青蓝秒针已通过本机截图复核；亮暗复杂背景、跨多次秒数的稳定性仍未完整校准。
+- [x] 对照 GitHub 第 2 款参考复核方形表盘、外框刻度、四向数字、玻璃高光和青蓝秒针；亮暗高对比背景上的文字可读，连续扫秒正常。原生背景模糊实验无可见纹理，默认保留不透明回退。
 
 - [x] 使用 open-code-review-delegate 覆盖审查并修复布局、日历对比度、导航文案、动画停刷、迷你拖动字级和生命周期缺陷；最终分析/测试通过。
 
-- [x] 更新计划完成项与验证记录；当前审查修复后 `flutter analyze`、109 项 `flutter test`、Windows release build 与 `git diff --check` 均通过。Widget 集成模拟关闭到托盘与点击恢复的 Flutter 事件链。
-- [ ] Explorer 通知区的真实图标点击恢复，以及迷你透明圆角与 native region 组合仍未实机验证。变更保留在工作区，未暂存/提交。
+- [x] 更新计划与验证记录；当前收尾后 `flutter analyze`、114 项 `flutter test`、Windows Release build 与 `git diff --check` 均通过。修复窗口 bounds 的异步竞态，并让 native region 在 DPI 变化时重新计算。
 
 ## 依赖顺序
 

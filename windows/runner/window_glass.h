@@ -3,9 +3,10 @@
 
 #include <windows.h>
 
-// Requests the system-drawn transient-window backdrop from DWM.
-// The return value reports the OS request only; visual rendering still depends
-// on the Flutter surface and must be checked on the target machine.
-bool ApplyWindowGlass(HWND window, bool enabled) noexcept;
+// Requests a native Windows backdrop through DWM or the legacy Accent policy.
+// The return value reports API acceptance only; rendered pixels still need a
+// visual check on the target machine.
+bool ApplyWindowGlass(HWND window, bool enabled,
+                      bool legacy_accent_acrylic) noexcept;
 
 #endif  // RUNNER_WINDOW_GLASS_H_

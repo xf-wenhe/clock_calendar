@@ -40,6 +40,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<WindowGlassChannel> window_glass_channel_;
   bool window_glass_has_request_ = false;
   bool window_glass_requested_ = false;
+  bool window_glass_legacy_acrylic_ = false;
   bool window_glass_state_known_ = false;
   bool window_glass_configured_ = false;
 };

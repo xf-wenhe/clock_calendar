@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
-/// Applies DWM backdrop attributes and reports whether Windows accepted them.
-/// A successful response does not query or certify the final rendered pixels.
+/// Requests a native Windows backdrop. A successful response does not certify
+/// that the final Flutter pixels visibly contain the desktop material.
 class WindowGlass {
   static const _channel = MethodChannel('clock_calendar_app/window_glass');
 
@@ -22,11 +22,17 @@ class WindowGlass {
     });
   }
 
-  Future<bool> apply({required bool enabled}) async {
+  Future<bool> apply({
+    required bool enabled,
+    bool legacyAccentAcrylic = false,
+  }) async {
     try {
       return await _channel.invokeMethod<bool>(
             'apply',
-            <String, Object>{'enabled': enabled},
+            <String, Object>{
+              'enabled': enabled,
+              'legacyAccentAcrylic': legacyAccentAcrylic,
+            },
           ) ??
           false;
     } on MissingPluginException {

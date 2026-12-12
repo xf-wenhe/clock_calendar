@@ -252,12 +252,13 @@ void Win32Window::UpdateMiniWindowRegion(HWND const window) noexcept {
       mini_window_region_enabled_ = false;
       mini_window_region_width_ = 0;
       mini_window_region_height_ = 0;
+      mini_window_region_dpi_ = 0;
     }
     return;
   }
 
   if (mini_window_region_enabled_ && width == mini_window_region_width_ &&
-      height == mini_window_region_height_) {
+      height == mini_window_region_height_ && dpi == mini_window_region_dpi_) {
     return;
   }
 
@@ -273,6 +274,7 @@ void Win32Window::UpdateMiniWindowRegion(HWND const window) noexcept {
     mini_window_region_enabled_ = true;
     mini_window_region_width_ = width;
     mini_window_region_height_ = height;
+    mini_window_region_dpi_ = dpi;
   } else {
     DeleteObject(region);
   }
