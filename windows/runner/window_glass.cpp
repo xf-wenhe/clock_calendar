@@ -4,7 +4,7 @@
 
 namespace {
 
-constexpr DWORD kMinimumSystemBackdropBuild = 22523;
+constexpr DWORD kMinimumSystemBackdropBuild = 22621;
 // DWMWA_USE_IMMERSIVE_DARK_MODE and DWMWA_CAPTION_COLOR are missing from the
 // pinned 10.0.22621 SDK headers but are supported by Windows 11.
 constexpr auto kUseImmersiveDarkMode =
