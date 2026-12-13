@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 
 /// Cool, mineral colors used by the clock workspace and its glass surfaces.
 abstract final class GlassPalette {
-  static const accent = Color(0xFF42C2E3);
-  static const accentDeep = Color(0xFF197F9F);
-  static const ink = Color(0xFF18364B);
-  static const mutedInk = Color(0xFF49687A);
-  static const ice = Color(0xFFF2FAFD);
-  static const fallback = Color(0xFFF0F6F9);
-  static const fallbackRaised = Color(0xFFFAFCFD);
-  static const edge = Color(0xBFFFFFFF);
-  static const edgeSoft = Color(0x667990A2);
-  static const surfaceTint = Color(0x59F6FCFF);
-  static const surfaceTintLow = Color(0x38DDEEF5);
-  static const selected = Color(0xFFDBF4FA);
-  static const today = Color(0xFFBCEAF5);
-  static const holiday = Color(0xFFCB775B);
-  static const solarTerm = Color(0xFF428C75);
+  static const accent = Color(0xFF18A7B8);
+  static const accentDeep = Color(0xFF087B8D);
+  static const ink = Color(0xFF12313C);
+  static const mutedInk = Color(0xFF4B6870);
+  static const ice = Color(0xFFF3FAF8);
+  static const fallback = Color(0xFFF2F7F5);
+  static const fallbackRaised = Color(0xFFFCFEFD);
+  static const edge = Color(0xD9FFFFFF);
+  static const edgeSoft = Color(0x66718B8D);
+  static const surfaceTint = Color(0x5CF5FFFC);
+  static const surfaceTintLow = Color(0x38D9EEE9);
+  static const selected = Color(0xFFC8F1EE);
+  static const today = Color(0xFFB8E8E3);
+  static const holiday = Color(0xFFD47A63);
+  static const solarTerm = Color(0xFF3D9B79);
 }
 
 abstract final class GlassTheme {
@@ -37,8 +37,8 @@ abstract final class GlassTheme {
           onSurface: GlassPalette.ink,
           error: Color(0xFFB84848),
           onError: Colors.white,
-          outline: Color(0xFF91A8B7),
-          outlineVariant: Color(0xFFD3E0E7),
+          outline: Color(0xFF8CA7A8),
+          outlineVariant: Color(0xFFD2E1DE),
           surfaceTint: GlassPalette.accent,
         ),
         fontFamily: bodyFontFamily,

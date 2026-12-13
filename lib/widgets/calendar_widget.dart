@@ -254,8 +254,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                         events == null || events.isEmpty ? null : events.first;
                     final holidayColor = holiday == null
                         ? null
-                        : _CalendarWidgetState._holidayColor(
-                            holiday.type, colorScheme);
+                        : _CalendarWidgetState._holidayColor(holiday.type);
 
                     return _DayCell(
                       day: day,
@@ -452,14 +451,14 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static Color _holidayColor(HolidayType type, ColorScheme colorScheme) {
+  static Color _holidayColor(HolidayType type) {
     switch (type) {
       case HolidayType.holiday:
-        return colorScheme.error;
+        return const Color(0xFFAA7469);
       case HolidayType.festival:
-        return const Color(0xFFF59E0B);
+        return const Color(0xFFA58A58);
       case HolidayType.solarTerm:
-        return const Color(0xFF10B981);
+        return const Color(0xFF5C8B79);
     }
   }
 }
@@ -505,18 +504,9 @@ class _WeekdayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isWeekend
-            ? isDark
-                ? colorScheme.error.withAlpha(22)
-                : colorScheme.error.withAlpha(12)
-            : null,
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Text(
         label,
         textAlign: TextAlign.center,
@@ -529,23 +519,19 @@ class _WeekdayCell extends StatelessWidget {
             'Segoe UI',
             'sans-serif',
           ],
-          fontSize: (12.0 * scale).clamp(11.0, 17.0),
-          fontWeight: FontWeight.w700,
+          fontSize: (12.0 * scale).clamp(11.0, 16.0),
+          fontWeight: FontWeight.w600,
           color: isWeekend
-              ? isDark
-                  ? colorScheme.error.withAlpha(210)
-                  : colorScheme.error.withAlpha(175)
-              : isDark
-                  ? Colors.white.withAlpha(165)
-                  : colorScheme.onSurfaceVariant.withAlpha(185),
-          letterSpacing: 0.3,
+              ? const Color(0xFF66877E)
+              : colorScheme.onSurfaceVariant.withAlpha(195),
+          letterSpacing: 0.15,
         ),
       ),
     );
   }
 }
 
-const _calendarCellBorderRadius = 16.0;
+const _calendarCellBorderRadius = 12.0;
 
 class _DayCell extends StatelessWidget {
   const _DayCell({
@@ -581,42 +567,25 @@ class _DayCell extends StatelessWidget {
     Color? background;
     Color? textColor;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     if (isSelected) {
       background = colorScheme.primary;
       textColor = colorScheme.onPrimary;
     } else if (holidayColor != null) {
-      background = holidayColor!.withAlpha(44);
+      background = holidayColor!.withAlpha(34);
       textColor = colorScheme.onSurface;
     } else if (isToday) {
-      background = colorScheme.primary.withAlpha(44);
+      background = const Color(0xFFDDEFE9);
       textColor = colorScheme.onSurface;
     } else if (isWeekend) {
-      // 周末淡淡一抹暖色，提升层次感。
-      background = isDark
-          ? colorScheme.error.withAlpha(12)
-          : colorScheme.error.withAlpha(8);
+      background = const Color(0x147FA995);
       textColor = colorScheme.onSurfaceVariant;
     }
 
     final borderColor = isSelected
         ? colorScheme.primary
-        : holidayColor != null
-            ? holidayColor!.withAlpha(125)
-            : isToday
-                ? colorScheme.primary.withAlpha(125)
-                : isDark
-                    ? Colors.white.withAlpha(20)
-                    : colorScheme.outlineVariant.withAlpha(160);
-
-    final chipBackground = isSelected
-        ? colorScheme.primary
-        : holidayColor != null
-            ? holidayColor!.withAlpha(18)
-            : isToday
-                ? colorScheme.primary.withAlpha(18)
-                : null;
+        : isToday
+            ? const Color(0xFF54947F)
+            : Colors.transparent;
     final daySize = (cellWidth * 0.30).clamp(14.0, 24.0);
     final holidaySize = (cellWidth * 0.16).clamp(9.0, 13.0);
 
@@ -628,30 +597,25 @@ class _DayCell extends StatelessWidget {
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(_calendarCellBorderRadius),
-          border: Border.all(color: borderColor, width: 1),
-          boxShadow: background == null
-              ? null
-              : [
+          borderRadius: BorderRadius.circular(12),
+          border: isSelected || isToday
+              ? Border.all(
+                  color: borderColor,
+                  width: isToday && !isSelected ? 1.5 : 1,
+                )
+              : null,
+          boxShadow: isSelected
+              ? [
                   BoxShadow(
-                    color: background.withAlpha(45),
-                    blurRadius: 9,
-                    offset: const Offset(0, 3),
+                    color: colorScheme.primary.withAlpha(35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
-                ],
+                ]
+              : null,
         ),
         child: Stack(
           children: [
-            if (chipBackground != null)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: chipBackground,
-                    borderRadius:
-                        BorderRadius.circular(_calendarCellBorderRadius),
-                  ),
-                ),
-              ),
             if (officialDay != null)
               Positioned(
                 right: 4,
@@ -690,7 +654,10 @@ class _DayCell extends StatelessWidget {
                         fontWeight: isSelected || isToday
                             ? FontWeight.w800
                             : FontWeight.w600,
-                        color: textColor ?? colorScheme.onSurface,
+                        color: textColor ??
+                            (isToday
+                                ? const Color(0xFF39745F)
+                                : colorScheme.onSurface),
                         height: 1.1,
                       ),
                     ),
@@ -712,9 +679,12 @@ class _DayCell extends StatelessWidget {
                             ],
                             fontSize: holidaySize,
                             fontWeight: FontWeight.w600,
-                            color: textColor ??
-                                holidayColor ??
-                                colorScheme.onSurfaceVariant,
+                            color: isSelected
+                                ? Colors.white
+                                : holidayColor ??
+                                    (isToday
+                                        ? const Color(0xFF548674)
+                                        : colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ),

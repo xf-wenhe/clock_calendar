@@ -150,9 +150,9 @@ class _ClockWidgetState extends State<ClockWidget>
         final side = math.min(maxWidth, maxHeight).toDouble();
         final hasText = widget.showTimeChip || widget.showDateChip;
         final outerPadding = math.max(side * .035, hasText ? 8.0 : 4.0);
-        final labelHeight = math.max(side * .09, 24.0);
-        final dateHeight = math.max(side * .058, 16.0);
-        final verticalGap = math.max(side * .012, 4.0);
+        final labelHeight = (side * .112).clamp(30.0, 60.0).toDouble();
+        final dateHeight = (side * .068).clamp(26.0, 36.0).toDouble();
+        final verticalGap = math.max(side * .016, 6.0);
         final labelSpace = (widget.showTimeChip ? labelHeight : 0.0) +
             (widget.showDateChip ? dateHeight : 0.0) +
             (widget.showTimeChip && widget.showDateChip ? verticalGap * 2 : 0);
@@ -182,10 +182,10 @@ class _ClockWidgetState extends State<ClockWidget>
                       child: _SquareDial(
                         handsTime: _handsTime,
                         showSeconds: widget.showSeconds,
-                        faceColor: const Color(0xFFF7FCFF),
-                        ink: const Color(0xFF19394E),
-                        mutedInk: const Color(0xFF59778B),
-                        accent: const Color(0xFF35BDE7),
+                        faceColor: const Color(0xFFF7FFFC),
+                        ink: const Color(0xFF123A43),
+                        mutedInk: const Color(0xFF5D7C80),
+                        accent: const Color(0xFF18A7B8),
                       ),
                     ),
                   ),
@@ -208,7 +208,7 @@ class _ClockWidgetState extends State<ClockWidget>
   }
 
   Widget _buildTimeText(double side) {
-    final fontSize = math.max(side * .073, 19.0).clamp(19.0, 34.0).toDouble();
+    final fontSize = (side * .091).clamp(23.0, 46.0).toDouble();
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
@@ -221,10 +221,10 @@ class _ClockWidgetState extends State<ClockWidget>
           fontFamily: 'Cascadia Mono',
           fontFamilyFallback: const ['Consolas', 'Roboto Mono', 'monospace'],
           fontSize: fontSize,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
-          color: const Color(0xFF183A50),
-          letterSpacing: 1.6,
+          color: const Color(0xFF12313C),
+          letterSpacing: 1.8,
           height: 1.1,
         ),
       ),
@@ -232,18 +232,40 @@ class _ClockWidgetState extends State<ClockWidget>
   }
 
   Widget _buildDateText(double side) {
-    final fontSize = math.max(side * .038, 11.0).clamp(11.0, 16.0).toDouble();
+    final fontSize = (side * .027).clamp(10.0, 13.0).toDouble();
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(
-        _formatDate(_now),
-        style: TextStyle(
-          fontFamily: 'Noto Sans SC',
-          fontSize: fontSize,
-          fontWeight: FontWeight.w500,
-          color: const Color(0xFF5C768A),
-          letterSpacing: .45,
-          height: 1.1,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xBFFFFFFB),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: const Color(0x66B6D7CD)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: const BoxDecoration(
+                color: Color(0xFF18A7B8),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _formatDate(_now),
+              style: TextStyle(
+                fontFamily: 'Noto Sans SC',
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF4B6870),
+                letterSpacing: .5,
+                height: 1.15,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -275,54 +297,66 @@ class _SquareDial extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              faceColor.withAlpha(235),
-              const Color(0xFFDDEFF7).withAlpha(198),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(48),
-          border: Border.all(color: Colors.white.withAlpha(244), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF688EA5).withAlpha(42),
-              blurRadius: 26,
-              offset: const Offset(0, 13),
-            ),
-            BoxShadow(
-              color: Colors.white.withAlpha(175),
-              blurRadius: 1,
-              offset: const Offset(-1, -1),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(47),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CustomPaint(
-                painter: ClockDialFacePainter(
-                  ink: ink,
-                  mutedInk: mutedInk,
-                  accent: accent,
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final radius = (constraints.maxWidth * .11).clamp(22.0, 48.0);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  const Color(0xFFFFFEF8),
+                  faceColor.withAlpha(245),
+                  const Color(0xFFDCEFE8),
+                ],
+                stops: const [0, .48, 1],
               ),
-              CustomPaint(
-                painter: ClockDialHandsPainter(
-                  time: handsTime,
-                  showSeconds: showSeconds,
-                  ink: ink,
-                  accent: accent,
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: const Color(0xDDFFFFFF), width: 1.2),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x25466D66),
+                  blurRadius: 28,
+                  spreadRadius: -7,
+                  offset: Offset(0, 14),
                 ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius - 1),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(-.8, -.9),
+                        radius: 1.45,
+                        colors: [Color(0x80FFFFFF), Color(0x00FFFFFF)],
+                      ),
+                    ),
+                  ),
+                  CustomPaint(
+                    painter: ClockDialFacePainter(
+                      ink: ink,
+                      mutedInk: mutedInk,
+                      accent: accent,
+                    ),
+                  ),
+                  CustomPaint(
+                    painter: ClockDialHandsPainter(
+                      time: handsTime,
+                      showSeconds: showSeconds,
+                      ink: ink,
+                      accent: accent,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

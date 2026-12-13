@@ -45,15 +45,16 @@ class _ClockWorkspaceState extends State<ClockWorkspace> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                flex: 52,
+                flex: 56,
                 child: _panel(
                   child: clock,
                   padding: const EdgeInsets.all(14),
+                  prominent: true,
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
-                flex: 48,
+                flex: 44,
                 child: _panel(
                   child: _secondaryPane(),
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
@@ -94,10 +95,12 @@ class _ClockWorkspaceState extends State<ClockWorkspace> {
   Widget _panel({
     required Widget child,
     required EdgeInsetsGeometry padding,
+    bool prominent = false,
   }) {
     return GlassSurface(
       nativeBackdrop: widget.nativeBackdrop,
-      radius: 26,
+      radius: prominent ? 24 : 22,
+      prominent: prominent,
       padding: padding,
       child: child,
     );

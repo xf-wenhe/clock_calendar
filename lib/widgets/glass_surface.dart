@@ -13,12 +13,14 @@ class GlassSurface extends StatelessWidget {
     super.key,
     required this.child,
     this.nativeBackdrop = false,
+    this.prominent = false,
     this.radius = 22,
     this.padding = const EdgeInsets.all(20),
   });
 
   final Widget child;
   final bool nativeBackdrop;
+  final bool prominent;
   final double radius;
   final EdgeInsetsGeometry padding;
 
@@ -28,25 +30,28 @@ class GlassSurface extends StatelessWidget {
     final innerRadius = BorderRadius.circular(
       (radius - 1).clamp(0.0, radius).toDouble(),
     );
-    final edge = nativeBackdrop ? GlassPalette.edge : const Color(0xFFD7E3E9);
+    final edge = prominent
+        ? const Color(0xD9FFFFFF)
+        : nativeBackdrop
+            ? GlassPalette.edge
+            : const Color(0xFFD2E1DE);
+    final nativeColors = prominent
+        ? const [Color(0x72FFFFFF), Color(0x45F2FCF8), Color(0x34DCEFE9)]
+        : const [Color(0x48F8FFFC), Color(0x38EDF8F5), Color(0x32DDEEE9)];
+    final fallbackColors = prominent
+        ? const [Color(0xFFFFFFFF), Color(0xEAF4F9F5)]
+        : const [GlassPalette.fallbackRaised, GlassPalette.fallback];
     final gradient = nativeBackdrop
-        ? const LinearGradient(
+        ? LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0x48F8FDFF),
-              Color(0x38EDF7FA),
-              Color(0x32DDECF2),
-            ],
-            stops: [0, 0.56, 1],
+            colors: nativeColors,
+            stops: const [0, 0.56, 1],
           )
-        : const LinearGradient(
+        : LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              GlassPalette.fallbackRaised,
-              GlassPalette.fallback,
-            ],
+            colors: fallbackColors,
           );
 
     return Container(
@@ -56,11 +61,11 @@ class GlassSurface extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: nativeBackdrop
-                ? const Color(0x30345468)
-                : const Color(0x18385062),
-            blurRadius: 26,
-            spreadRadius: -7,
-            offset: const Offset(0, 12),
+                ? const Color(0x26345458)
+                : const Color(0x18385052),
+            blurRadius: prominent ? 30 : 22,
+            spreadRadius: prominent ? -8 : -6,
+            offset: Offset(0, prominent ? 14 : 10),
           ),
           const BoxShadow(
             color: Color(0xBFFFFFFF),

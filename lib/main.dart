@@ -1166,94 +1166,116 @@ class _MainView extends StatelessWidget {
         children: [
           const Expanded(child: _GreetingHeader()),
           const SizedBox(width: 8),
-          Tooltip(
-            message: showStopwatch || showCountdown || showAlarm || showPomodoro
-                ? '时钟日历'
-                : '秒表',
-            child: FilledButton.tonalIcon(
-              onPressed:
-                  showStopwatch || showCountdown || showAlarm || showPomodoro
-                      ? onShowClock
-                      : onToggleStopwatch,
-              icon: Icon(
-                  showStopwatch || showCountdown || showAlarm || showPomodoro
-                      ? Icons.calendar_month_rounded
-                      : Icons.timer_outlined),
-              label: Text(
-                  showStopwatch || showCountdown || showAlarm || showPomodoro
-                      ? '日历'
-                      : '秒表'),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-              ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withAlpha(nativeBackdrop ? 30 : 150),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white.withAlpha(100)),
             ),
-          ),
-          const SizedBox(width: 3),
-          IconButton(
-            icon: const Icon(Icons.picture_in_picture_alt_rounded),
-            tooltip: '迷你模式',
-            color: colorScheme.onSurfaceVariant,
-            onPressed: onMini,
-          ),
-          PopupMenuButton<_MoreAction>(
-            tooltip: '更多功能',
-            icon: const Icon(Icons.more_horiz_rounded),
-            onSelected: (action) {
-              switch (action) {
-                case _MoreAction.alarm:
-                  onToggleAlarm();
-                  break;
-                case _MoreAction.countdown:
-                  onToggleCountdown();
-                  break;
-                case _MoreAction.pomodoro:
-                  onTogglePomodoro();
-                  break;
-                case _MoreAction.capsule:
-                  onCapsule();
-                  break;
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: _MoreAction.alarm,
-                child: ListTile(
-                  leading: Icon(Icons.alarm_rounded),
-                  title: Text('闹钟'),
-                  dense: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: showStopwatch ||
+                          showCountdown ||
+                          showAlarm ||
+                          showPomodoro
+                      ? '时钟日历'
+                      : '秒表',
+                  child: FilledButton.tonalIcon(
+                    onPressed: showStopwatch ||
+                            showCountdown ||
+                            showAlarm ||
+                            showPomodoro
+                        ? onShowClock
+                        : onToggleStopwatch,
+                    icon: Icon(showStopwatch ||
+                            showCountdown ||
+                            showAlarm ||
+                            showPomodoro
+                        ? Icons.calendar_month_rounded
+                        : Icons.timer_outlined),
+                    label: Text(showStopwatch ||
+                            showCountdown ||
+                            showAlarm ||
+                            showPomodoro
+                        ? '日历'
+                        : '秒表'),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: _MoreAction.countdown,
-                child: ListTile(
-                  leading: Icon(Icons.hourglass_bottom_rounded),
-                  title: Text('倒计时'),
-                  dense: true,
+                IconButton(
+                  icon: const Icon(Icons.picture_in_picture_alt_rounded),
+                  tooltip: '迷你模式',
+                  color: colorScheme.onSurfaceVariant,
+                  onPressed: onMini,
                 ),
-              ),
-              PopupMenuItem(
-                value: _MoreAction.pomodoro,
-                child: ListTile(
-                  leading: Icon(Icons.spa_outlined),
-                  title: Text('番茄钟'),
-                  dense: true,
+                PopupMenuButton<_MoreAction>(
+                  tooltip: '更多功能',
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _MoreAction.alarm:
+                        onToggleAlarm();
+                        break;
+                      case _MoreAction.countdown:
+                        onToggleCountdown();
+                        break;
+                      case _MoreAction.pomodoro:
+                        onTogglePomodoro();
+                        break;
+                      case _MoreAction.capsule:
+                        onCapsule();
+                        break;
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: _MoreAction.alarm,
+                      child: ListTile(
+                        leading: Icon(Icons.alarm_rounded),
+                        title: Text('闹钟'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _MoreAction.countdown,
+                      child: ListTile(
+                        leading: Icon(Icons.hourglass_bottom_rounded),
+                        title: Text('倒计时'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _MoreAction.pomodoro,
+                      child: ListTile(
+                        leading: Icon(Icons.spa_outlined),
+                        title: Text('番茄钟'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _MoreAction.capsule,
+                      child: ListTile(
+                        leading: Icon(Icons.horizontal_rule_rounded),
+                        title: Text('计时胶囊'),
+                        dense: true,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              PopupMenuItem(
-                value: _MoreAction.capsule,
-                child: ListTile(
-                  leading: Icon(Icons.horizontal_rule_rounded),
-                  title: Text('计时胶囊'),
-                  dense: true,
+                IconButton(
+                  tooltip: '窗口设置',
+                  onPressed: onSettings,
+                  icon: const Icon(Icons.settings_outlined),
                 ),
-              ),
-            ],
-          ),
-          IconButton(
-            tooltip: '窗口设置',
-            onPressed: onSettings,
-            icon: const Icon(Icons.settings_outlined),
+              ],
+            ),
           ),
         ],
       ),
@@ -1275,7 +1297,46 @@ class _MainView extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!nativeBackdrop) const ColoredBox(color: GlassPalette.fallback),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: nativeBackdrop
+                      ? [
+                          GlassPalette.accent.withAlpha(12),
+                          Colors.transparent,
+                          const Color(0xFFE7B68A).withAlpha(10),
+                        ]
+                      : const [
+                          Color(0xFFF9FAF5),
+                          GlassPalette.fallback,
+                          Color(0xFFE8F2EF),
+                        ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -180,
+            right: -150,
+            child: IgnorePointer(
+              child: Container(
+                width: 460,
+                height: 460,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      GlassPalette.accent.withAlpha(nativeBackdrop ? 28 : 22),
+                      GlassPalette.accent.withAlpha(0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           SafeArea(
             child: Column(
               children: [
@@ -1363,9 +1424,19 @@ class _GreetingHeaderState extends State<_GreetingHeader> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
+          'CHRONO  /  时钟日历',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.6,
+            color: colorScheme.primary.withAlpha(210),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
           greet,
           style: TextStyle(
-            fontSize: 22,
+            fontSize: 24,
             fontWeight: FontWeight.w800,
             color: colorScheme.onSurface,
             letterSpacing: 0.5,
