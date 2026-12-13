@@ -25,7 +25,7 @@ void main() {
     ));
   }
 
-  testWidgets('260 × 260 显示单处数字时间、日期和方形表盘', (tester) async {
+  testWidgets('260 × 260 显示单处数字时间、日期和圆形表盘', (tester) async {
     await pumpMiniClock(tester, onExpand: () {}, onClose: () {});
     expect(find.byType(MiniClockView), findsOneWidget);
     final labels = tester

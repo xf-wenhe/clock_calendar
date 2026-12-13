@@ -231,7 +231,8 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextField, '新任务'), findsOneWidget);
     expect(find.text('日历'), findsOneWidget);
-    expect(find.text('秒表'), findsNothing);
+    // The mode navigation remains visible while another feature is open.
+    expect(find.text('秒表'), findsOneWidget);
     await tester.tap(find.byTooltip('时钟日历'));
     await tester.pump();
     expect(find.byType(CalendarWidget), findsOneWidget);

@@ -1156,128 +1156,143 @@ class _MainView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final colorScheme = Theme.of(context).colorScheme;
+
+    final isClockSelected =
+        !showStopwatch && !showAlarm && !showCountdown && !showPomodoro;
+    final navItems = <Widget>[
+      _ModeTab(
+        label: '日历',
+        tooltip: '时钟日历',
+        selected: isClockSelected,
+        onTap: onShowClock,
+      ),
+      _ModeTab(
+        label: '秒表',
+        tooltip: '秒表',
+        selected: showStopwatch,
+        onTap: onToggleStopwatch,
+      ),
+      _ModeTab(
+        label: '闹钟',
+        selected: showAlarm,
+        onTap: onToggleAlarm,
+      ),
+      _ModeTab(
+        label: '倒计时',
+        selected: showCountdown,
+        onTap: onToggleCountdown,
+      ),
+      _ModeTab(
+        label: '专注',
+        selected: showPomodoro,
+        onTap: onTogglePomodoro,
+      ),
+    ];
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: '迷你模式',
+          onPressed: onMini,
+          icon: const Icon(Icons.picture_in_picture_alt_rounded),
+        ),
+        PopupMenuButton<_MoreAction>(
+          tooltip: '更多功能',
+          icon: const Icon(Icons.more_horiz_rounded),
+          onSelected: (action) {
+            switch (action) {
+              case _MoreAction.alarm:
+                onToggleAlarm();
+                break;
+              case _MoreAction.countdown:
+                onToggleCountdown();
+                break;
+              case _MoreAction.pomodoro:
+                onTogglePomodoro();
+                break;
+              case _MoreAction.capsule:
+                onCapsule();
+                break;
+            }
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(
+              value: _MoreAction.alarm,
+              child: ListTile(
+                  leading: Icon(Icons.alarm_rounded),
+                  title: Text('闹钟'),
+                  dense: true),
+            ),
+            PopupMenuItem(
+              value: _MoreAction.countdown,
+              child: ListTile(
+                  leading: Icon(Icons.hourglass_bottom_rounded),
+                  title: Text('倒计时'),
+                  dense: true),
+            ),
+            PopupMenuItem(
+              value: _MoreAction.pomodoro,
+              child: ListTile(
+                  leading: Icon(Icons.spa_outlined),
+                  title: Text('番茄钟'),
+                  dense: true),
+            ),
+            PopupMenuItem(
+              value: _MoreAction.capsule,
+              child: ListTile(
+                leading: Icon(Icons.horizontal_rule_rounded),
+                title: Text('计时胶囊'),
+                dense: true,
+              ),
+            ),
+          ],
+        ),
+        IconButton(
+          tooltip: '窗口设置',
+          onPressed: onSettings,
+          icon: const Icon(Icons.tune_rounded),
+        ),
+      ],
+    );
+    final navigation = Row(mainAxisSize: MainAxisSize.min, children: navItems);
 
     final header = Padding(
       padding: EdgeInsets.fromLTRB(
-          size.width >= 840 ? 30 : 16, 14, size.width >= 840 ? 30 : 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const Expanded(child: _GreetingHeader()),
-          const SizedBox(width: 8),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(nativeBackdrop ? 30 : 150),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white.withAlpha(100)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+        size.width >= 840 ? 30 : 18,
+        12,
+        size.width >= 840 ? 30 : 18,
+        10,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 900) {
+            return Row(
               children: [
-                Tooltip(
-                  message: showStopwatch ||
-                          showCountdown ||
-                          showAlarm ||
-                          showPomodoro
-                      ? '时钟日历'
-                      : '秒表',
-                  child: FilledButton.tonalIcon(
-                    onPressed: showStopwatch ||
-                            showCountdown ||
-                            showAlarm ||
-                            showPomodoro
-                        ? onShowClock
-                        : onToggleStopwatch,
-                    icon: Icon(showStopwatch ||
-                            showCountdown ||
-                            showAlarm ||
-                            showPomodoro
-                        ? Icons.calendar_month_rounded
-                        : Icons.timer_outlined),
-                    label: Text(showStopwatch ||
-                            showCountdown ||
-                            showAlarm ||
-                            showPomodoro
-                        ? '日历'
-                        : '秒表'),
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.picture_in_picture_alt_rounded),
-                  tooltip: '迷你模式',
-                  color: colorScheme.onSurfaceVariant,
-                  onPressed: onMini,
-                ),
-                PopupMenuButton<_MoreAction>(
-                  tooltip: '更多功能',
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onSelected: (action) {
-                    switch (action) {
-                      case _MoreAction.alarm:
-                        onToggleAlarm();
-                        break;
-                      case _MoreAction.countdown:
-                        onToggleCountdown();
-                        break;
-                      case _MoreAction.pomodoro:
-                        onTogglePomodoro();
-                        break;
-                      case _MoreAction.capsule:
-                        onCapsule();
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: _MoreAction.alarm,
-                      child: ListTile(
-                        leading: Icon(Icons.alarm_rounded),
-                        title: Text('闹钟'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _MoreAction.countdown,
-                      child: ListTile(
-                        leading: Icon(Icons.hourglass_bottom_rounded),
-                        title: Text('倒计时'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _MoreAction.pomodoro,
-                      child: ListTile(
-                        leading: Icon(Icons.spa_outlined),
-                        title: Text('番茄钟'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _MoreAction.capsule,
-                      child: ListTile(
-                        leading: Icon(Icons.horizontal_rule_rounded),
-                        title: Text('计时胶囊'),
-                        dense: true,
-                      ),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  tooltip: '窗口设置',
-                  onPressed: onSettings,
-                  icon: const Icon(Icons.settings_outlined),
-                ),
+                const SizedBox(width: 220, child: _GreetingHeader()),
+                const Spacer(),
+                navigation,
+                const SizedBox(width: 16),
+                actions,
               ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: _GreetingHeader()),
+                  actions,
+                ],
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: navigation,
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -1297,50 +1312,19 @@ class _MainView extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: nativeBackdrop
-                      ? [
-                          GlassPalette.accent.withAlpha(12),
-                          Colors.transparent,
-                          const Color(0xFFE7B68A).withAlpha(10),
-                        ]
-                      : const [
-                          Color(0xFFF9FAF5),
-                          GlassPalette.fallback,
-                          Color(0xFFE8F2EF),
-                        ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: -180,
-            right: -150,
-            child: IgnorePointer(
-              child: Container(
-                width: 460,
-                height: 460,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      GlassPalette.accent.withAlpha(nativeBackdrop ? 28 : 22),
-                      GlassPalette.accent.withAlpha(0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          ColoredBox(
+            color: nativeBackdrop
+                ? GlassPalette.fallback.withAlpha(236)
+                : GlassPalette.fallback,
           ),
           SafeArea(
             child: Column(
               children: [
                 header,
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 30),
+                  child: Divider(height: 1, color: Color(0xFFDBD8CE)),
+                ),
                 Expanded(
                   child: IndexedStack(
                     index: secondaryFeature == null ? 0 : 1,
@@ -1358,7 +1342,6 @@ class _MainView extends StatelessWidget {
                           ),
                           stopwatch: StopwatchView(controller: stopwatch),
                           showStopwatch: showStopwatch,
-                          nativeBackdrop: nativeBackdrop,
                         ),
                       ),
                       TickerMode(
@@ -1406,52 +1389,105 @@ class _GreetingHeaderState extends State<_GreetingHeader> {
 
   @override
   Widget build(BuildContext context) {
-    final hour = _now.hour;
-    final greet = hour < 6
-        ? '凌晨好'
-        : hour < 12
-            ? '早上好'
-            : hour < 14
-                ? '中午好'
-                : hour < 18
-                    ? '下午好'
-                    : '晚上好';
     final weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     final date =
-        '${_now.year}年${_now.month}月${_now.day}日  ${weekdays[_now.weekday - 1]}';
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+        '${_now.year}.${_twoDigits(_now.month)}.${_twoDigits(_now.day)}  ·  ${weekdays[_now.weekday - 1]}';
+    return Row(
       children: [
-        Text(
-          'CHRONO  /  时钟日历',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.6,
-            color: colorScheme.primary.withAlpha(210),
+        Container(
+          width: 3,
+          height: 34,
+          decoration: BoxDecoration(
+            color: GlassPalette.accentDeep,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(height: 3),
-        Text(
-          greet,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            color: colorScheme.onSurface,
-            letterSpacing: 0.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          date,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: colorScheme.onSurfaceVariant,
-          ),
+        const SizedBox(width: 11),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'CHRONO',
+              style: TextStyle(
+                color: GlassPalette.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.8,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              date,
+              style: const TextStyle(
+                color: GlassPalette.mutedInk,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .3,
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  static String _twoDigits(int value) => value.toString().padLeft(2, '0');
+}
+
+class _ModeTab extends StatelessWidget {
+  const _ModeTab({
+    required this.label,
+    this.tooltip,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String? tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip ?? label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected
+                        ? GlassPalette.accentDeep
+                        : GlassPalette.mutedInk,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                SizedBox(
+                  width: 20,
+                  height: 2,
+                  child: ColoredBox(
+                    color:
+                        selected ? GlassPalette.accentDeep : Colors.transparent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'glass_surface.dart';
-
 /// Keeps the clock visible while the secondary pane switches between calendar
 /// and stopwatch. The supplied pages remain mounted so their state survives a
 /// switch.
@@ -12,14 +10,12 @@ class ClockWorkspace extends StatefulWidget {
     required this.calendar,
     required this.stopwatch,
     required this.showStopwatch,
-    this.nativeBackdrop = false,
   });
 
   final Widget clock;
   final Widget calendar;
   final Widget stopwatch;
   final bool showStopwatch;
-  final bool nativeBackdrop;
 
   @override
   State<ClockWorkspace> createState() => _ClockWorkspaceState();
@@ -45,33 +41,23 @@ class _ClockWorkspaceState extends State<ClockWorkspace> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                flex: 56,
-                child: _panel(
-                  child: clock,
-                  padding: const EdgeInsets.all(14),
-                  prominent: true,
+                flex: 44,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 16, 4),
+                  child: Center(child: clock),
                 ),
               ),
-              const SizedBox(width: 12),
+              Container(width: 1, color: const Color(0xFFDBD8CE)),
               Expanded(
-                flex: 44,
-                child: _panel(
+                flex: 56,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 16, 4),
                   child: _secondaryPane(),
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                 ),
               ),
             ],
           );
         }
-
-        final secondaryPane = _panel(
-          child: _secondaryPane(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-        );
-        final clockPanel = _panel(
-          child: clock,
-          padding: const EdgeInsets.all(10),
-        );
 
         // A short window scrolls the whole workspace rather than squeezing the
         // month into a few rows. Both panes keep useful, finite dimensions.
@@ -80,29 +66,28 @@ class _ClockWorkspaceState extends State<ClockWorkspace> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                height: (width * .86).clamp(280.0, 420.0),
-                child: clockPanel,
+                height: (width * .9).clamp(320.0, 470.0),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Center(child: clock),
+                ),
               ),
-              const SizedBox(height: 12),
-              SizedBox(height: 500, child: secondaryPane),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Divider(height: 1, color: Color(0xFFDBD8CE)),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 520,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _secondaryPane(),
+                ),
+              ),
             ],
           ),
         );
       },
-    );
-  }
-
-  Widget _panel({
-    required Widget child,
-    required EdgeInsetsGeometry padding,
-    bool prominent = false,
-  }) {
-    return GlassSurface(
-      nativeBackdrop: widget.nativeBackdrop,
-      radius: prominent ? 24 : 22,
-      prominent: prominent,
-      padding: padding,
-      child: child,
     );
   }
 

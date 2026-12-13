@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'dart:ui' show FontFeature;
 
+import '../theme/glass_theme.dart';
 import '../utils/time_format.dart';
 import 'clock_dial_painter.dart';
 
@@ -179,13 +180,12 @@ class _ClockWidgetState extends State<ClockWidget>
                   child: Center(
                     child: SizedBox.square(
                       dimension: dialSide,
-                      child: _SquareDial(
+                      child: _ClockDial(
                         handsTime: _handsTime,
                         showSeconds: widget.showSeconds,
-                        faceColor: const Color(0xFFF7FFFC),
-                        ink: const Color(0xFF123A43),
-                        mutedInk: const Color(0xFF5D7C80),
-                        accent: const Color(0xFF18A7B8),
+                        ink: GlassPalette.ink,
+                        mutedInk: GlassPalette.mutedInk,
+                        accent: GlassPalette.accent,
                       ),
                     ),
                   ),
@@ -223,7 +223,7 @@ class _ClockWidgetState extends State<ClockWidget>
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
-          color: const Color(0xFF12313C),
+          color: GlassPalette.ink,
           letterSpacing: 1.8,
           height: 1.1,
         ),
@@ -235,37 +235,15 @@ class _ClockWidgetState extends State<ClockWidget>
     final fontSize = (side * .027).clamp(10.0, 13.0).toDouble();
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xBFFFFFFB),
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: const Color(0x66B6D7CD)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 5,
-              height: 5,
-              decoration: const BoxDecoration(
-                color: Color(0xFF18A7B8),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              _formatDate(_now),
-              style: TextStyle(
-                fontFamily: 'Noto Sans SC',
-                fontSize: fontSize,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF4B6870),
-                letterSpacing: .5,
-                height: 1.15,
-              ),
-            ),
-          ],
+      child: Text(
+        _formatDate(_now),
+        style: TextStyle(
+          fontFamily: 'Noto Sans SC',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          color: const Color(0xFF6E756D),
+          letterSpacing: .5,
+          height: 1.15,
         ),
       ),
     );
@@ -277,11 +255,10 @@ class _ClockWidgetState extends State<ClockWidget>
   }
 }
 
-class _SquareDial extends StatelessWidget {
-  const _SquareDial({
+class _ClockDial extends StatelessWidget {
+  const _ClockDial({
     required this.handsTime,
     required this.showSeconds,
-    required this.faceColor,
     required this.ink,
     required this.mutedInk,
     required this.accent,
@@ -289,7 +266,6 @@ class _SquareDial extends StatelessWidget {
 
   final ValueListenable<DateTime> handsTime;
   final bool showSeconds;
-  final Color faceColor;
   final Color ink;
   final Color mutedInk;
   final Color accent;
@@ -299,44 +275,24 @@ class _SquareDial extends StatelessWidget {
     return RepaintBoundary(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final radius = (constraints.maxWidth * .11).clamp(22.0, 48.0);
           return DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  const Color(0xFFFFFEF8),
-                  faceColor.withAlpha(245),
-                  const Color(0xFFDCEFE8),
-                ],
-                stops: const [0, .48, 1],
-              ),
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: const Color(0xDDFFFFFF), width: 1.2),
+              color: GlassPalette.fallbackRaised,
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFD9D4C9), width: 1),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x25466D66),
-                  blurRadius: 28,
-                  spreadRadius: -7,
-                  offset: Offset(0, 14),
+                  color: Color(0x120D2118),
+                  blurRadius: 18,
+                  spreadRadius: -8,
+                  offset: Offset(0, 8),
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius - 1),
+            child: ClipOval(
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment(-.8, -.9),
-                        radius: 1.45,
-                        colors: [Color(0x80FFFFFF), Color(0x00FFFFFF)],
-                      ),
-                    ),
-                  ),
                   CustomPaint(
                     painter: ClockDialFacePainter(
                       ink: ink,

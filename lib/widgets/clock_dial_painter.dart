@@ -3,9 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
-import 'clock_dial_geometry.dart';
-
-/// Static square face: outer minute marks, fine index ring, and four numerals.
+/// Static circular face with a fine minute track and four clear numerals.
 class ClockDialFacePainter extends CustomPainter {
   const ClockDialFacePainter({
     required this.ink,
@@ -22,35 +20,23 @@ class ClockDialFacePainter extends CustomPainter {
     final side = math.min(size.width, size.height);
     if (side <= 0) return;
 
-    final centeredRect = Rect.fromCenter(
-      center: size.center(Offset.zero),
-      width: side,
-      height: side,
-    );
-    final inset = side * .055;
-    final rect = centeredRect.deflate(inset);
-    final frame = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(side * .105),
-    );
-    final center = frame.outerRect.center;
+    final center = size.center(Offset.zero);
+    final rimRadius = side * .455;
 
-    canvas.drawRRect(
-      frame,
+    canvas.drawCircle(
+      center,
+      rimRadius,
       Paint()
-        ..color = accent.withAlpha(34)
+        ..color = mutedInk.withAlpha(44)
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(side * .0018, .6),
     );
 
-    final minuteTrack = frame.outerRect.deflate(side * .028);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        minuteTrack,
-        Radius.circular(math.max(side * .076, 1)),
-      ),
+    canvas.drawCircle(
+      center,
+      side * .365,
       Paint()
-        ..color = mutedInk.withAlpha(36)
+        ..color = mutedInk.withAlpha(28)
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(side * .0012, .45),
     );
@@ -59,10 +45,9 @@ class ClockDialFacePainter extends CustomPainter {
       final angle = (index * 6 - 90) * math.pi / 180;
       final major = index % 5 == 0;
       final width = math.max(side * (major ? .006 : .0023), major ? 1.35 : .65);
-      final length = side * (major ? .047 : .019);
+      final length = side * (major ? .034 : .014);
       final direction = Offset(math.cos(angle), math.sin(angle));
-      final edge = dialBoundary(frame, angle);
-      final outer = edge - direction * width;
+      final outer = center + direction * side * .433;
       final inner = outer - direction * length;
       canvas.drawLine(
         inner,
@@ -74,12 +59,11 @@ class ClockDialFacePainter extends CustomPainter {
       );
     }
 
-    _drawCardinalLabels(canvas, size, center, side);
+    _drawCardinalLabels(canvas, center, side);
   }
 
-  void _drawCardinalLabels(
-      Canvas canvas, Size size, Offset center, double side) {
-    final labelOffset = side * .335;
+  void _drawCardinalLabels(Canvas canvas, Offset center, double side) {
+    final labelOffset = side * .305;
     final fontSize = dialCardinalFontSize(side);
     final labels = <(String, double)>[
       ('12', -math.pi / 2),
@@ -93,7 +77,7 @@ class ClockDialFacePainter extends CustomPainter {
         text: TextSpan(
           text: text,
           style: TextStyle(
-            color: ink.withAlpha(225),
+            color: (text == '12' ? accent : ink).withAlpha(225),
             fontSize: fontSize,
             fontWeight: FontWeight.w600,
             height: 1,

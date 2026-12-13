@@ -197,7 +197,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
               compact ? 32.0 : (cellWidth * 0.4).clamp(32.0, 42.0).toDouble();
           final infoHeight =
               compact ? 44.0 : math.max(cellWidth * 0.5, 56).toDouble();
-          final footerHeight = compact ? 30.0 : 48.0;
+          final footerHeight = compact ? 20.0 : 28.0;
           final nonGrid = headerHeight +
               weekdayHeight +
               infoHeight +
@@ -219,12 +219,11 @@ class _CalendarWidgetState extends State<CalendarWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(colorScheme, width),
+                _buildHeader(width),
                 SizedBox(height: headerSpacing),
                 SizedBox(
                   height: weekdayHeight,
                   child: _WeekdayHeader(
-                    colorScheme: colorScheme,
                     scale: scale,
                   ),
                 ),
@@ -278,33 +277,28 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                 ),
                 SizedBox(height: compact ? 8 : headerSpacing),
                 _buildSelectedInfo(
-                  colorScheme,
                   selectedInfo,
-                  width,
-                  cellWidth,
                   compact: compact,
                 ),
-                Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text(
-                      _holidayData.hasYear(_displayDate.year)
-                          ? '${_displayDate.year}年调休数据 · holiday-cn · ${_holidayData.updatedAt[_displayDate.year] == null ? '内置版本 2026-11-13' : '更新于 ${_holidayData.updatedAt[_displayDate.year]!.toLocal().toString().substring(0, 16)}'}'
-                          : '${_displayDate.year}年暂无调休数据',
-                      style: const TextStyle(fontSize: 11)),
-                  TextButton(
-                      onPressed: _updating ? null : _updateYear,
-                      style: compact
-                          ? TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              minimumSize: const Size(0, 30),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                            )
-                          : null,
-                      child: Text(_updating ? '更新中' : '更新数据')),
-                  if (_updateStatus != null)
-                    Text(_updateStatus!, style: const TextStyle(fontSize: 11)),
-                ]),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _updating ? null : _updateYear,
+                    icon: Icon(
+                        _updating ? Icons.sync_rounded : Icons.refresh_rounded,
+                        size: 15),
+                    label:
+                        Text(_updateStatus ?? (_updating ? '更新中' : '更新节假日数据')),
+                    style: TextButton.styleFrom(
+                      foregroundColor: GlassPalette.mutedInk,
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(0, 26),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      textStyle: const TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ),
               ],
             ),
           );
@@ -313,67 +307,75 @@ class _CalendarWidgetState extends State<CalendarWidget> {
     );
   }
 
-  Widget _buildHeader(ColorScheme colorScheme, double width) {
+  Widget _buildHeader(double width) {
     return Row(
       children: [
         _HeaderButton(
           icon: Icons.chevron_left_rounded,
           tooltip: '上个月',
-          colorScheme: colorScheme,
           onPressed: _previousMonth,
           width: width,
         ),
         Expanded(
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding:
-                    EdgeInsets.symmetric(horizontal: math.max(width * 0.04, 8)),
-                child: Text(
+          child: Padding(
+            padding:
+                EdgeInsets.symmetric(horizontal: math.max(width * 0.025, 8)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
                   '${_displayDate.year}年${_displayDate.month}月',
                   style: TextStyle(
-                    fontFamily: 'SF Pro Text',
-                    fontFamilyFallback: const [
-                      'Noto Sans SC',
-                      'PingFang SC',
-                      'Microsoft YaHei',
-                      'Segoe UI',
-                      'sans-serif',
-                    ],
-                    fontSize: math.max(math.min(width * 0.055, 34), 18),
-                    fontWeight: FontWeight.w800,
-                    color: colorScheme.onSurface,
-                    letterSpacing: 0.4,
-                    height: 1.25,
+                    fontFamily: 'Cascadia Mono',
+                    fontSize: math.max(math.min(width * 0.04, 25), 17),
+                    fontWeight: FontWeight.w700,
+                    color: GlassPalette.ink,
+                    letterSpacing: -.5,
+                    height: 1,
                   ),
                 ),
-              ),
+                const SizedBox(height: 5),
+                const Text(
+                  '月历  ·  农历与节气',
+                  style: TextStyle(
+                    color: GlassPalette.mutedInk,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: .8,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
         _HeaderButton(
           icon: Icons.chevron_right_rounded,
           tooltip: '下个月',
-          colorScheme: colorScheme,
           onPressed: _nextMonth,
           width: width,
         ),
-        const SizedBox(width: 4),
-        _HeaderButton(
-          icon: Icons.today_rounded,
-          tooltip: '返回今天',
-          colorScheme: colorScheme,
-          onPressed: _returnToday,
-          width: width,
+        const SizedBox(width: 3),
+        Tooltip(
+          message: '返回今天',
+          child: TextButton(
+            onPressed: _returnToday,
+            style: TextButton.styleFrom(
+              foregroundColor: GlassPalette.accentDeep,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle:
+                  const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+            child: const Text('今天'),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildSelectedInfo(ColorScheme colorScheme, ChineseDayInfo info,
-      double width, double cellWidth,
-      {required bool compact}) {
+  Widget _buildSelectedInfo(ChineseDayInfo info, {required bool compact}) {
     final weekday = const [
       '周一',
       '周二',
@@ -392,19 +394,38 @@ class _CalendarWidgetState extends State<CalendarWidget> {
       if (_holidayData.lookup(_selectedDate) case final day?)
         '${day.name}${day.isOffDay ? '休息' : '补班'}',
     ].join(' · ');
-    return _InfoCard(
-        colorScheme: colorScheme,
-        compact: compact,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(date,
-              style: TextStyle(
-                  fontSize: compact ? 13 : 14, fontWeight: FontWeight.bold)),
-          SizedBox(height: compact ? 2 : 4),
-          Text(
-            details,
-            style: TextStyle(fontSize: compact ? 10 : 11),
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: compact ? 2 : 5),
+      child: Row(
+        children: [
+          Container(
+            width: 2,
+            height: compact ? 30 : 38,
+            color: GlassPalette.accentDeep,
           ),
-        ]));
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(date,
+                    style: TextStyle(
+                        fontSize: compact ? 12 : 14,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: compact ? 10 : 11,
+                        color: GlassPalette.mutedInk)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _selectDate(int day) {
@@ -465,11 +486,9 @@ class _CalendarWidgetState extends State<CalendarWidget> {
 
 class _WeekdayHeader extends StatelessWidget {
   const _WeekdayHeader({
-    required this.colorScheme,
     required this.scale,
   });
 
-  final ColorScheme colorScheme;
   final double scale;
 
   @override
@@ -564,135 +583,140 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color? background;
-    Color? textColor;
-
-    if (isSelected) {
-      background = colorScheme.primary;
-      textColor = colorScheme.onPrimary;
-    } else if (holidayColor != null) {
-      background = holidayColor!.withAlpha(34);
-      textColor = colorScheme.onSurface;
-    } else if (isToday) {
-      background = const Color(0xFFDDEFE9);
-      textColor = colorScheme.onSurface;
-    } else if (isWeekend) {
-      background = const Color(0x147FA995);
-      textColor = colorScheme.onSurfaceVariant;
-    }
-
-    final borderColor = isSelected
-        ? colorScheme.primary
-        : isToday
-            ? const Color(0xFF54947F)
-            : Colors.transparent;
+    final textColor = isSelected ? Colors.white : GlassPalette.ink;
     final daySize = (cellWidth * 0.30).clamp(14.0, 24.0);
     final holidaySize = (cellWidth * 0.16).clamp(9.0, 13.0);
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(_calendarCellBorderRadius),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(12),
-          border: isSelected || isToday
-              ? Border.all(
-                  color: borderColor,
-                  width: isToday && !isSelected ? 1.5 : 1,
+    final accessibilityLabel = [
+      '$day',
+      holiday?.name ?? lunarText,
+      if (officialDay != null) officialDay!.name,
+    ].where((part) => part.isNotEmpty).toSet().join(' · ');
+
+    return Tooltip(
+      message: accessibilityLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(_calendarCellBorderRadius),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeInOut,
+          decoration: isSelected
+              ? const BoxDecoration(
+                  color: GlassPalette.selected,
+                  shape: BoxShape.circle,
                 )
               : null,
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: colorScheme.primary.withAlpha(35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Stack(
-          children: [
-            if (officialDay != null)
-              Positioned(
-                right: 4,
-                top: 2,
-                child: Text(
-                  officialDay!.isOffDay ? '休' : '班',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected
-                        ? Colors.white.withAlpha(230)
-                        : officialDay!.isOffDay
-                            ? GlassPalette.holiday
-                            : GlassPalette.accentDeep,
+          child: Stack(
+            children: [
+              if (officialDay != null && !isSelected)
+                Positioned(
+                  right: 4,
+                  top: 2,
+                  child: Text(
+                    officialDay!.isOffDay ? '休' : '班',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected
+                          ? Colors.white.withAlpha(230)
+                          : officialDay!.isOffDay
+                              ? GlassPalette.holiday
+                              : GlassPalette.accentDeep,
+                    ),
                   ),
                 ),
-              ),
-            Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$day',
-                      style: TextStyle(
-                        fontFamily: 'SF Pro Text',
-                        fontFamilyFallback: const [
-                          'Noto Sans SC',
-                          'PingFang SC',
-                          'Microsoft YaHei',
-                          'Segoe UI',
-                          'sans-serif',
-                        ],
-                        fontSize: daySize,
-                        fontWeight: isSelected || isToday
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        color: textColor ??
-                            (isToday
-                                ? const Color(0xFF39745F)
-                                : colorScheme.onSurface),
-                        height: 1.1,
+              if (holiday != null && !isSelected)
+                Positioned(
+                  bottom: 5,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: holidayColor ?? GlassPalette.holiday,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                    if (holiday != null || lunarText.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(top: math.max(2 * scale, 1.5)),
-                        child: Text(
-                          holiday?.name ?? lunarText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'SF Pro Text',
-                            fontFamilyFallback: const [
-                              'Noto Sans SC',
-                              'PingFang SC',
-                              'Microsoft YaHei',
-                              'Segoe UI',
-                              'sans-serif',
-                            ],
-                            fontSize: holidaySize,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? Colors.white
-                                : holidayColor ??
-                                    (isToday
-                                        ? const Color(0xFF548674)
-                                        : colorScheme.onSurfaceVariant),
-                          ),
+                  ),
+                ),
+              if (isToday && !isSelected)
+                Positioned(
+                  top: 7,
+                  right: 8,
+                  child: Container(
+                    width: 5,
+                    height: 5,
+                    decoration: const BoxDecoration(
+                      color: GlassPalette.accentDeep,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$day',
+                        style: TextStyle(
+                          fontFamily: 'SF Pro Text',
+                          fontFamilyFallback: const [
+                            'Noto Sans SC',
+                            'PingFang SC',
+                            'Microsoft YaHei',
+                            'Segoe UI',
+                            'sans-serif',
+                          ],
+                          fontSize: daySize,
+                          fontWeight: isSelected || isToday
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: textColor,
+                          height: 1.1,
                         ),
                       ),
-                  ],
+                      if (holiday != null || lunarText.isNotEmpty)
+                        Padding(
+                          padding:
+                              EdgeInsets.only(top: math.max(2 * scale, 1.5)),
+                          child: Text(
+                            holiday?.name ?? lunarText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'SF Pro Text',
+                              fontFamilyFallback: const [
+                                'Noto Sans SC',
+                                'PingFang SC',
+                                'Microsoft YaHei',
+                                'Segoe UI',
+                                'sans-serif',
+                              ],
+                              fontSize: holidaySize,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected
+                                  ? Colors.white
+                                  : isToday
+                                      ? GlassPalette.accentDeep
+                                      : holidayColor ??
+                                          (isWeekend
+                                              ? GlassPalette.accentDeep
+                                                  .withAlpha(190)
+                                              : colorScheme.onSurfaceVariant),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -703,14 +727,12 @@ class _HeaderButton extends StatelessWidget {
   const _HeaderButton({
     required this.icon,
     required this.tooltip,
-    required this.colorScheme,
     required this.onPressed,
     required this.width,
   });
 
   final IconData icon;
   final String tooltip;
-  final ColorScheme colorScheme;
   final VoidCallback onPressed;
   final double width;
 
@@ -722,54 +744,17 @@ class _HeaderButton extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(buttonSize / 2),
-        child: Container(
+        borderRadius: BorderRadius.circular(4),
+        child: SizedBox(
           width: buttonSize.toDouble(),
           height: buttonSize.toDouble(),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colorScheme.surface.withAlpha(176),
-            borderRadius: BorderRadius.circular(buttonSize / 2),
-            border: Border.all(
-              color: colorScheme.primary.withAlpha(70),
-              width: 1,
-            ),
-          ),
           child: Icon(
             icon,
             size: iconSize.toDouble(),
-            color: colorScheme.primary,
+            color: GlassPalette.mutedInk,
           ),
         ),
       ),
-    );
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({
-    required this.colorScheme,
-    required this.child,
-    this.compact = false,
-  });
-
-  final ColorScheme colorScheme;
-  final Widget child;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, compact ? 6 : 12, 16, compact ? 6 : 12),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withAlpha(188),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withAlpha(110),
-          width: 1,
-        ),
-      ),
-      child: child,
     );
   }
 }
