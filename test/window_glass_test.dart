@@ -13,6 +13,20 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  test('迷你窗口切换独立于原生磨砂背景', () async {
+    final requests = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      requests.add(call);
+      return true;
+    });
+
+    expect(await windowGlass.setMiniMode(true), isTrue);
+    expect(await windowGlass.setMiniMode(false), isTrue);
+    expect(requests.map((call) => call.method), ['setMiniMode', 'setMiniMode']);
+    expect(requests.map((call) => call.arguments), [true, false]);
+  });
+
   test('默认背景申请不启用 legacy Acrylic', () async {
     final requests = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -63,6 +77,7 @@ void main() {
   });
 
   test('通道尚未注册时返回 false', () async {
+    expect(await windowGlass.setMiniMode(true), isFalse);
     expect(await windowGlass.apply(enabled: true), isFalse);
   });
 

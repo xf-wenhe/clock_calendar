@@ -22,6 +22,17 @@ class WindowGlass {
     });
   }
 
+  /// Keep native clipping independent of whether Windows supports acrylic.
+  Future<bool> setMiniMode(bool enabled) async {
+    try {
+      return await _channel.invokeMethod<bool>('setMiniMode', enabled) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<bool> apply({
     required bool enabled,
     bool legacyAccentAcrylic = false,

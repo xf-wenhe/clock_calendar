@@ -323,6 +323,7 @@ class _AppShellState extends State<_AppShell>
         await windowManager.setBackgroundColor(Colors.transparent);
         await windowManager.setAsFrameless();
         await windowManager.setHasShadow(false);
+        await _windowGlass.setMiniMode(true);
         await windowManager.setSize(
           prefs.capsule
               ? const Size(360, 100)
@@ -993,6 +994,7 @@ class _AppShellState extends State<_AppShell>
       await windowManager.setBackgroundColor(Colors.transparent);
       await windowManager.setAsFrameless();
       await windowManager.setHasShadow(false);
+      await _windowGlass.setMiniMode(true);
       await windowManager.setAlwaysOnTop(true);
       await windowManager.setSize(
           capsule ? const Size(360, 100) : const Size(_miniSize, _miniSize));
@@ -1013,6 +1015,7 @@ class _AppShellState extends State<_AppShell>
         _isMini = false;
         _isCapsule = false;
       });
+      await _windowGlass.setMiniMode(false);
       await windowManager.setTitleBarStyle(TitleBarStyle.normal);
       await windowManager.setBackgroundColor(Colors.transparent);
       await windowManager.setAlwaysOnTop(_alwaysOnTop);
@@ -1507,6 +1510,7 @@ class _ModeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip ?? label,
+      waitDuration: const Duration(milliseconds: 450),
       child: Semantics(
         button: true,
         selected: selected,

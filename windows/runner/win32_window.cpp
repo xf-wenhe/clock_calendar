@@ -16,6 +16,11 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+// DWMWA_BORDER_COLOR is available on Windows 11; older SDKs omit it.
+constexpr auto kBorderColor = static_cast<DWMWINDOWATTRIBUTE>(34);
+constexpr COLORREF kNoBorder = 0xFFFFFFFE;
+constexpr COLORREF kDefaultBorder = 0xFFFFFFFF;
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
 /// Registry key for app theme preference.
@@ -194,7 +199,7 @@ Win32Window::MessageHandler(HWND hwnd,
 
       SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-      UpdateMiniWindowRegion(hwnd);
+      UpdateMiniWindowRegion();
 
       return 0;
     }
@@ -205,7 +210,7 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
-      UpdateMiniWindowRegion(hwnd);
+      UpdateMiniWindowRegion();
       return 0;
     }
 
@@ -223,61 +228,54 @@ Win32Window::MessageHandler(HWND hwnd,
   return DefWindowProc(window_handle_, message, wparam, lparam);
 }
 
-void Win32Window::UpdateMiniWindowRegion(HWND const window) noexcept {
+bool Win32Window::SetMiniMode(bool enabled) noexcept {
+  if (!enabled && !mini_mode_) {
+    return true;
+  }
+  mini_mode_ = enabled;
+  // The DWM border can otherwise draw a square outline behind the Flutter
+  // corners. Unsupported Windows versions still use the explicit region.
+  const COLORREF border = enabled ? kNoBorder : kDefaultBorder;
+  DwmSetWindowAttribute(window_handle_, kBorderColor, &border, sizeof(border));
+  if (!enabled) {
+    return SetWindowRgn(window_handle_, nullptr, TRUE) != 0;
+  }
+  return UpdateMiniWindowRegion();
+}
+
+bool Win32Window::UpdateMiniWindowRegion() noexcept {
+  if (!mini_mode_ || updating_mini_region_) {
+    return true;
+  }
+
+  // SetWindowRgn uses whole-window coordinates, while Flutter draws inside
+  // the client area. Do not include invisible resize margins in the mask.
   RECT bounds{};
-  if (!GetWindowRect(window, &bounds)) {
-    return;
+  RECT client{};
+  POINT origin{};
+  if (!GetWindowRect(window_handle_, &bounds) ||
+      !GetClientRect(window_handle_, &client) || IsRectEmpty(&client) ||
+      !ClientToScreen(window_handle_, &origin)) {
+    return false;
+  }
+  OffsetRect(&client, origin.x - bounds.left, origin.y - bounds.top);
+  const UINT dpi = FlutterDesktopGetDpiForHWND(window_handle_);
+  // Both Flutter mini views use a 12 logical pixel corner radius.
+  const int diameter = MulDiv(24, static_cast<int>(dpi ? dpi : 96), 96);
+  HRGN region = CreateRoundRectRgn(client.left, client.top, client.right + 1,
+                                  client.bottom + 1, diameter, diameter);
+  if (!region) {
+    return false;
   }
 
-  const int width = bounds.right - bounds.left;
-  const int height = bounds.bottom - bounds.top;
-  const HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  if (dpi == 0) {
-    dpi = 96;
+  // SetWindowRgn can synchronously trigger another size notification.
+  updating_mini_region_ = true;
+  const bool applied = SetWindowRgn(window_handle_, region, TRUE) != 0;
+  updating_mini_region_ = false;
+  if (!applied) {
+    DeleteObject(region);  // Windows takes ownership only on success.
   }
-
-  // Match the Flutter side's 380 px enter / 470 px exit hysteresis. Round the
-  // native window too, so transparent corners do not retain a rectangular
-  // hit-test or system border area.
-  const int miniEnterMaxSize = MulDiv(380, static_cast<int>(dpi), 96);
-  const int miniExitMaxSize = MulDiv(470, static_cast<int>(dpi), 96);
-  const int miniMaxSize = mini_window_region_enabled_ ? miniExitMaxSize
-                                                       : miniEnterMaxSize;
-  const bool isMiniWindow = width > 0 && height > 0 && width <= miniMaxSize &&
-                            height <= miniMaxSize;
-  if (!isMiniWindow) {
-    if (mini_window_region_enabled_ &&
-        SetWindowRgn(window, nullptr, TRUE) != 0) {
-      mini_window_region_enabled_ = false;
-      mini_window_region_width_ = 0;
-      mini_window_region_height_ = 0;
-      mini_window_region_dpi_ = 0;
-    }
-    return;
-  }
-
-  if (mini_window_region_enabled_ && width == mini_window_region_width_ &&
-      height == mini_window_region_height_ && dpi == mini_window_region_dpi_) {
-    return;
-  }
-
-  const int cornerDiameter = MulDiv(24, static_cast<int>(dpi), 96);
-  HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1,
-                                   cornerDiameter, cornerDiameter);
-  if (region == nullptr) {
-    return;
-  }
-
-  if (SetWindowRgn(window, region, TRUE) != 0) {
-    // Windows owns the region after SetWindowRgn succeeds.
-    mini_window_region_enabled_ = true;
-    mini_window_region_width_ = width;
-    mini_window_region_height_ = height;
-    mini_window_region_dpi_ = dpi;
-  } else {
-    DeleteObject(region);
-  }
+  return applied;
 }
 
 void Win32Window::Destroy() {

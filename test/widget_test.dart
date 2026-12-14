@@ -154,6 +154,18 @@ void main() {
     addTearDown(() => TestDefaultBinaryMessengerBinding
         .instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('window_manager'), null));
+    const glassChannel = MethodChannel('clock_calendar_app/window_glass');
+    final miniModes = <bool>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(glassChannel, (call) async {
+      if (call.method == 'setMiniMode') {
+        miniModes.add(call.arguments as bool);
+      }
+      return true;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(glassChannel, null));
     const screenChannel = MethodChannel('screen_retriever');
     const display = <String, Object>{
       'id': 1,
@@ -194,6 +206,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     final mini = find.byType(MiniClockView);
     expect(mini, findsOneWidget);
+    expect(miniModes, [true]);
     final expand = find.ancestor(
       of: find.descendant(of: mini, matching: find.byTooltip('展开时钟')),
       matching: find.byType(IconButton),
@@ -202,6 +215,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(MiniClockView), findsNothing);
+    expect(miniModes, [true, false]);
     expect(find.text(label), findsOneWidget);
     expect(
       find.descendant(

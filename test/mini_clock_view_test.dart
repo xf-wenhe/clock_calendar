@@ -1,8 +1,11 @@
+import 'dart:ui' show ImageByteFormat, PointerDeviceKind;
+
+import 'package:clock_calendar_app/theme/glass_theme.dart';
 import 'package:clock_calendar_app/widgets/mini_clock_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'dart:ui' show PointerDeviceKind;
 
 void main() {
   Future<void> pumpMiniClock(
@@ -24,6 +27,59 @@ void main() {
       ),
     ));
   }
+
+  testWidgets('迷你窗口独立显示时，时间和日期无下划线，四角透明', (tester) async {
+    tester.view.physicalSize = const Size(260, 260);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final boundaryKey = GlobalKey();
+
+    // Match the frameless window: no Scaffold supplies a text style or canvas.
+    await tester.pumpWidget(MaterialApp(
+      theme: GlassTheme.light,
+      home: RepaintBoundary(
+        key: boundaryKey,
+        child: MiniClockView(
+          onExpand: () {},
+          onClose: () {},
+          use24Hour: true,
+          showSeconds: true,
+          nativeBackdrop: true,
+          now: () => DateTime(2026, 12, 14, 19, 14, 3),
+        ),
+      ),
+    ));
+
+    for (final label in ['19:14:03', '12月14日  周一']) {
+      final text = tester.widget<RichText>(find.descendant(
+        of: find.text(label),
+        matching: find.byType(RichText),
+      ));
+      expect(text.text.style?.decoration ?? TextDecoration.none,
+          TextDecoration.none,
+          reason: label);
+    }
+
+    final boundary =
+        tester.renderObject<RenderRepaintBoundary>(find.byKey(boundaryKey));
+    await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final pixels = await image.toByteData(format: ImageByteFormat.rawRgba);
+        int alpha(int x, int y) =>
+            pixels!.getUint8((y * image.width + x) * 4 + 3);
+        expect(alpha(130, 130), greaterThan(0));
+        for (final x in [0, 259]) {
+          for (final y in [0, 259]) {
+            expect(alpha(x, y), 0, reason: 'corner ($x, $y)');
+          }
+        }
+      } finally {
+        image.dispose();
+      }
+    });
+  });
 
   testWidgets('260 × 260 显示单处数字时间、日期和圆形表盘', (tester) async {
     await pumpMiniClock(tester, onExpand: () {}, onClose: () {});

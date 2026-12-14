@@ -34,6 +34,8 @@ class MiniClockView extends StatefulWidget {
 }
 
 class _MiniClockViewState extends State<MiniClockView> {
+  static const _cornerRadius = 12.0;
+
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
   bool _hovered = false;
@@ -111,12 +113,23 @@ class _MiniClockViewState extends State<MiniClockView> {
 
   @override
   Widget build(BuildContext context) {
+    // This frameless view has no Scaffold. Supply theme text defaults without
+    // painting a canvas, and clip the glass shadows at the window edge.
+    return Material(
+      type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(_cornerRadius),
+      clipBehavior: Clip.antiAlias,
+      child: _buildClock(),
+    );
+  }
+
+  Widget _buildClock() {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GlassSurface(
         nativeBackdrop: widget.nativeBackdrop,
-        radius: 12,
+        radius: _cornerRadius,
         padding: const EdgeInsets.fromLTRB(12, 3, 12, 8),
         child: Column(
           children: [

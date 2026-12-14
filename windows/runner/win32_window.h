@@ -64,6 +64,10 @@ class Win32Window {
                                  WPARAM const wparam,
                                  LPARAM const lparam) noexcept;
 
+  // Keep the HWND clip in sync with the Flutter mini surface.
+  bool SetMiniMode(bool enabled) noexcept;
+  bool UpdateMiniWindowRegion() noexcept;
+
   // Called when CreateAndShow is called, allowing subclass window-related
   // setup. Subclasses should return false if setup fails.
   virtual bool OnCreate();
@@ -87,8 +91,6 @@ class Win32Window {
   // Retrieves a class instance pointer for |window|
   static Win32Window* GetThisFromHandle(HWND const window) noexcept;
 
-  void UpdateMiniWindowRegion(HWND const window) noexcept;
-
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
 
@@ -100,10 +102,8 @@ class Win32Window {
   // window handle for hosted content.
   HWND child_content_ = nullptr;
 
-  bool mini_window_region_enabled_ = false;
-  int mini_window_region_width_ = 0;
-  int mini_window_region_height_ = 0;
-  UINT mini_window_region_dpi_ = 0;
+  bool mini_mode_ = false;
+  bool updating_mini_region_ = false;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_

@@ -37,12 +37,22 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
+        const auto* arguments = call.arguments();
+        if (call.method_name() == "setMiniMode") {
+          const auto* enabled =
+              arguments == nullptr ? nullptr : std::get_if<bool>(arguments);
+          if (enabled == nullptr) {
+            result->Error("invalid_arguments", "Expected a boolean mini mode.");
+            return;
+          }
+          result->Success(flutter::EncodableValue(SetMiniMode(*enabled)));
+          return;
+        }
         if (call.method_name() != "apply") {
           result->NotImplemented();
           return;
         }
 
-        const auto* arguments = call.arguments();
         const auto* argument_map =
             arguments == nullptr
                 ? nullptr
@@ -150,6 +160,8 @@ void FlutterWindow::ReapplyWindowGlass() {
 
   const bool accepted = ApplyWindowGlass(GetHandle(), window_glass_requested_,
                                          window_glass_legacy_acrylic_);
+  // Extending the DWM frame can change the non-client area at the same size.
+  UpdateMiniWindowRegion();
   const bool configured = window_glass_requested_ && accepted;
   if (!window_glass_state_known_ || window_glass_configured_ != configured) {
     ReportWindowGlassState(configured);
