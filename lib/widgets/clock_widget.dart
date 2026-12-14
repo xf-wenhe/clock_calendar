@@ -279,7 +279,7 @@ class _ClockDial extends StatelessWidget {
             decoration: BoxDecoration(
               color: GlassPalette.fallbackRaised,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFCBD9DE), width: 1),
+              border: Border.all(color: const Color(0xFFBDD3E8), width: 1),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x14283F48),

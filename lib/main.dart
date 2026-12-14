@@ -582,7 +582,7 @@ class _AppShellState extends State<_AppShell>
         context: context,
         builder: (context) => StatefulBuilder(
             builder: (context, refresh) => AlertDialog(
-                  backgroundColor: const Color(0xECF1F6F8),
+                  backgroundColor: const Color(0xF5EAF4FF),
                   surfaceTintColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
@@ -1368,7 +1368,9 @@ class _MainView extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ColoredBox(
-            color: nativeBackdrop ? Colors.transparent : GlassPalette.fallback,
+            color: nativeBackdrop
+                ? GlassPalette.windowTint
+                : GlassPalette.fallback,
           ),
           SafeArea(
             child: Column(

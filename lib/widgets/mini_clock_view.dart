@@ -131,7 +131,7 @@ class _MiniClockViewState extends State<MiniClockView> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       _MiniActionButton(
-                        icon: Icons.arrow_outward_rounded,
+                        icon: Icons.north_east_rounded,
                         tooltip: '展开时钟',
                         onPressed: widget.onExpand,
                         onFocusHighlight: _setFocused,
@@ -167,7 +167,7 @@ class _MiniClockViewState extends State<MiniClockView> {
               margin: const EdgeInsets.only(top: 2),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xCCF1F7F9),
+                color: const Color(0xCCEBF4FF),
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: Colors.white.withAlpha(220)),
                 boxShadow: const [

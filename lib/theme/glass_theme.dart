@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
 
-/// Cool smoke, ice glass, and clear teal accents used across the clock workspace.
+/// Ice glass with clear sky-blue accents used across the clock workspace.
 abstract final class GlassPalette {
-  static const accent = Color(0xFF178E9B);
-  static const accentDeep = Color(0xFF0D6673);
-  static const ink = Color(0xFF142A32);
-  static const mutedInk = Color(0xFF38535E);
-  static const ice = Color(0xFFEAF2F5);
-  static const fallback = Color(0xFFDCE7EB);
-  static const fallbackRaised = Color(0xFFF1F6F8);
-  static const glassCanvas = Color(0x66DCE8ED);
+  static const accent = Color(0xFF258BE0);
+  static const accentDeep = Color(0xFF155B98);
+  static const ink = Color(0xFF152A40);
+  static const mutedInk = Color(0xFF405F7A);
+  static const ice = Color(0xFFE8F4FF);
+  static const fallback = Color(0xFFD8EBFC);
+  static const fallbackRaised = Color(0xFFF2F8FF);
+  static const windowTint = Color(0x3D71B7F0);
+  static const glassCanvas = Color(0x6686BCEB);
   static const edge = Color(0xE8FFFFFF);
-  static const edgeSoft = Color(0x806D8790);
-  static const surfaceTint = Color(0x59D8F3F5);
-  static const surfaceTintLow = Color(0x38B8DDE2);
-  static const selected = Color(0xFF126C78);
-  static const today = Color(0xFFD5E8EC);
+  static const edgeSoft = Color(0x806F94B5);
+  static const surfaceTint = Color(0x6688C7F5);
+  static const surfaceTintLow = Color(0x449ACBF2);
+  static const selected = Color(0xFF1269B1);
+  static const today = Color(0xFFD2E9FF);
   static const holiday = Color(0xFFB94E5B);
-  static const solarTerm = Color(0xFF267D88);
+  static const solarTerm = Color(0xFF236BA7);
 }
 
 abstract final class GlassTheme {
@@ -39,13 +40,13 @@ abstract final class GlassTheme {
           error: Color(0xFFAD414B),
           onError: Colors.white,
           onSurfaceVariant: GlassPalette.mutedInk,
-          outline: Color(0xFF78919A),
-          outlineVariant: Color(0xFFCBD8DD),
+          outline: Color(0xFF718EAA),
+          outlineVariant: Color(0xFFC5D8E9),
           surfaceTint: GlassPalette.accent,
         ),
         fontFamily: bodyFontFamily,
         scaffoldBackgroundColor: Colors.transparent,
-        dividerColor: const Color(0x667A9AA4),
+        dividerColor: const Color(0x66729AC2),
         textTheme: const TextTheme().apply(
           fontFamily: bodyFontFamily,
           bodyColor: GlassPalette.ink,
@@ -53,7 +54,7 @@ abstract final class GlassTheme {
         ),
         iconTheme: const IconThemeData(color: GlassPalette.mutedInk),
         dialogTheme: DialogTheme(
-          backgroundColor: const Color(0xECF1F6F8),
+          backgroundColor: const Color(0xF5EAF4FF),
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),

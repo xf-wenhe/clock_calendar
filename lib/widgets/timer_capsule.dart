@@ -194,7 +194,7 @@ class _TimerCapsuleState extends State<TimerCapsule> {
                   tooltip: '展开',
                   onPressed: widget.onExpand,
                   color: GlassPalette.ink,
-                  icon: const Icon(Icons.arrow_outward_rounded)),
+                  icon: const Icon(Icons.north_east_rounded)),
             ])));
   }
 }
