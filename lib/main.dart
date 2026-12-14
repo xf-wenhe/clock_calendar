@@ -582,17 +582,44 @@ class _AppShellState extends State<_AppShell>
         context: context,
         builder: (context) => StatefulBuilder(
             builder: (context, refresh) => AlertDialog(
+                  backgroundColor: const Color(0xECF1F6F8),
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: const BorderSide(color: GlassPalette.edgeSoft),
+                  ),
+                  titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
+                  contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  actionsPadding: const EdgeInsets.fromLTRB(16, 0, 18, 12),
                   title: const Text('设置'),
                   content: SizedBox(
                       width: 400,
                       child: SingleChildScrollView(
                           child:
                               Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Text(
-                            '启用关闭到托盘后，点击关闭按钮会隐藏窗口，计时和闹钟继续运行。可在托盘菜单选择“彻底退出”。'),
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            '开启后，关闭窗口会转入托盘。计时与闹钟仍会继续运行。',
+                            style: TextStyle(
+                              color: GlassPalette.ink,
+                              fontSize: 13,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
                         SwitchListTile(
-                            title: const Text('关闭到托盘'),
-                            subtitle: _trayReady ? null : const Text('托盘不可用'),
+                            title: const Text('关闭到托盘',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: _trayReady
+                                ? null
+                                : const Text('托盘不可用',
+                                    style: TextStyle(
+                                        color: GlassPalette.mutedInk,
+                                        fontSize: 12)),
                             value: _closeToTray,
                             onChanged: _trayReady
                                 ? (v) {
@@ -601,14 +628,22 @@ class _AppShellState extends State<_AppShell>
                                   }
                                 : null),
                         SwitchListTile(
-                            title: const Text('窗口置顶'),
+                            title: const Text('窗口置顶',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
                             value: _alwaysOnTop,
                             onChanged: (v) {
                               _setTop(v);
                               refresh(() {});
                             }),
                         SwitchListTile(
-                            title: const Text('24 小时制'),
+                            title: const Text('24 小时制',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
                             value: _use24Hour,
                             onChanged: (v) {
                               setState(() => _use24Hour = v);
@@ -616,7 +651,11 @@ class _AppShellState extends State<_AppShell>
                               refresh(() {});
                             }),
                         SwitchListTile(
-                            title: const Text('显示秒'),
+                            title: const Text('显示秒',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
                             value: _showSeconds,
                             onChanged: (v) {
                               setState(() => _showSeconds = v);
@@ -624,7 +663,11 @@ class _AppShellState extends State<_AppShell>
                               refresh(() {});
                             }),
                         SwitchListTile(
-                            title: const Text('开始计时后自动缩为胶囊'),
+                            title: const Text('开始计时后自动缩为胶囊',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
                             value: _autoCapsule,
                             onChanged: (v) {
                               setState(() => _autoCapsule = v);
@@ -632,8 +675,15 @@ class _AppShellState extends State<_AppShell>
                               refresh(() {});
                             }),
                         SwitchListTile(
-                            title: const Text('自动检查调休数据更新'),
-                            subtitle: const Text('每 7 天最多检查一次'),
+                            title: const Text('自动检查调休数据更新',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: const Text('每 7 天最多检查一次',
+                                style: TextStyle(
+                                    color: GlassPalette.mutedInk,
+                                    fontSize: 12)),
                             value: _holidayAutoUpdate,
                             onChanged: (v) {
                               setState(() => _holidayAutoUpdate = v);
@@ -641,7 +691,11 @@ class _AppShellState extends State<_AppShell>
                               refresh(() {});
                             }),
                         SwitchListTile(
-                            title: const Text('静音'),
+                            title: const Text('静音',
+                                style: TextStyle(
+                                    color: GlassPalette.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600)),
                             value: _sound.muted,
                             onChanged: (v) {
                               _sound.configure(
@@ -991,6 +1045,7 @@ class _AppShellState extends State<_AppShell>
                 countdown: _countdown,
                 pomodoro: _pomodoro,
                 preferPomodoro: _capsulePomodoro,
+                nativeBackdrop: _nativeBackdropConfigured,
                 onExpand: _exitMini)
             : MiniClockView(
                 onExpand: _toggleMini,
@@ -1313,9 +1368,7 @@ class _MainView extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ColoredBox(
-            color: nativeBackdrop
-                ? GlassPalette.fallback.withAlpha(236)
-                : GlassPalette.fallback,
+            color: nativeBackdrop ? Colors.transparent : GlassPalette.fallback,
           ),
           SafeArea(
             child: Column(
@@ -1323,7 +1376,7 @@ class _MainView extends StatelessWidget {
                 header,
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 30),
-                  child: Divider(height: 1, color: Color(0xFFDBD8CE)),
+                  child: Divider(height: 1, color: GlassPalette.edgeSoft),
                 ),
                 Expanded(
                   child: IndexedStack(

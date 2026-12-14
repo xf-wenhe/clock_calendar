@@ -14,7 +14,7 @@ class GlassSurface extends StatelessWidget {
     required this.child,
     this.nativeBackdrop = false,
     this.prominent = false,
-    this.radius = 22,
+    this.radius = 16,
     this.padding = const EdgeInsets.all(20),
   });
 
@@ -31,15 +31,15 @@ class GlassSurface extends StatelessWidget {
       (radius - 1).clamp(0.0, radius).toDouble(),
     );
     final edge = prominent
-        ? const Color(0xD9FFFFFF)
+        ? const Color(0xE6FFFFFF)
         : nativeBackdrop
             ? GlassPalette.edge
-            : const Color(0xFFD2E1DE);
+            : const Color(0xFFD0DEE3);
     final nativeColors = prominent
-        ? const [Color(0x72FFFFFF), Color(0x45F2FCF8), Color(0x34DCEFE9)]
-        : const [Color(0x48F8FFFC), Color(0x38EDF8F5), Color(0x32DDEEE9)];
+        ? const [Color(0x85FFFFFF), Color(0x5CEAF6F8), Color(0x47D8EDF0)]
+        : const [Color(0x72F4FBFC), Color(0x56E2F0F3), Color(0x48CFE5E9)];
     final fallbackColors = prominent
-        ? const [Color(0xFFFFFFFF), Color(0xEAF4F9F5)]
+        ? const [Color(0xFFFFFFFF), Color(0xF0F7F9FA)]
         : const [GlassPalette.fallbackRaised, GlassPalette.fallback];
     final gradient = nativeBackdrop
         ? LinearGradient(
@@ -61,8 +61,8 @@ class GlassSurface extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: nativeBackdrop
-                ? const Color(0x26345458)
-                : const Color(0x18385052),
+                ? const Color(0x28314C55)
+                : const Color(0x1C314C55),
             blurRadius: prominent ? 30 : 22,
             spreadRadius: prominent ? -8 : -6,
             offset: Offset(0, prominent ? 14 : 10),

@@ -262,7 +262,7 @@ void Win32Window::UpdateMiniWindowRegion(HWND const window) noexcept {
     return;
   }
 
-  const int cornerDiameter = MulDiv(48, static_cast<int>(dpi), 96);
+  const int cornerDiameter = MulDiv(24, static_cast<int>(dpi), 96);
   HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1,
                                    cornerDiameter, cornerDiameter);
   if (region == nullptr) {

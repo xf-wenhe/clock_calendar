@@ -16,10 +16,12 @@ class TimerCapsule extends StatefulWidget {
       required this.countdown,
       required this.onExpand,
       this.pomodoro,
-      this.preferPomodoro = false});
+      this.preferPomodoro = false,
+      this.nativeBackdrop = false});
   final CountdownController countdown;
   final PomodoroController? pomodoro;
   final bool preferPomodoro;
+  final bool nativeBackdrop;
   final VoidCallback onExpand;
   @override
   State<TimerCapsule> createState() => _TimerCapsuleState();
@@ -133,10 +135,12 @@ class _TimerCapsuleState extends State<TimerCapsule> {
     }
 
     return Material(
-        color: GlassPalette.fallback,
+        color: widget.nativeBackdrop
+            ? GlassPalette.glassCanvas
+            : GlassPalette.fallback,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: Color(0xFFD3E0E7)),
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: GlassPalette.edgeSoft),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -190,7 +194,7 @@ class _TimerCapsuleState extends State<TimerCapsule> {
                   tooltip: '展开',
                   onPressed: widget.onExpand,
                   color: GlassPalette.ink,
-                  icon: const Icon(Icons.open_in_full_rounded)),
+                  icon: const Icon(Icons.arrow_outward_rounded)),
             ])));
   }
 }

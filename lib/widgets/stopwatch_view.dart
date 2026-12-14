@@ -89,7 +89,7 @@ class _StopwatchViewState extends State<StopwatchView> {
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
               child: Column(children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -99,7 +99,9 @@ class _StopwatchViewState extends State<StopwatchView> {
                       height: 7,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: running ? GlassPalette.accent : colors.outline,
+                        color: running
+                            ? GlassPalette.accent
+                            : GlassPalette.mutedInk,
                         boxShadow: running
                             ? [
                                 BoxShadow(
@@ -114,45 +116,49 @@ class _StopwatchViewState extends State<StopwatchView> {
                     Text(
                       running ? '秒表运行中' : '秒表',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: colors.onSurface,
-                        letterSpacing: 0.4,
+                        letterSpacing: 0.8,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 22),
                 FittedBox(
                   child: Text.rich(
                     TextSpan(
                       children: [
                         TextSpan(
                           text: '${parts[0]}.',
-                          style: TextStyle(color: colors.onSurface),
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         TextSpan(
                           text: parts[1],
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant.withAlpha(185),
-                            fontSize: 40,
+                          style: const TextStyle(
+                            color: GlassPalette.accentDeep,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                     style: const TextStyle(
                       fontFamily: 'Cascadia Mono',
-                      fontSize: 52,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 58,
+                      fontWeight: FontWeight.w700,
                       fontFeatures: [FontFeature.tabularFigures()],
-                      letterSpacing: -1.8,
+                      letterSpacing: -0.8,
                     ),
                   ),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 22),
                 Wrap(
                     alignment: WrapAlignment.center,
-                    spacing: 10,
+                    spacing: 8,
                     runSpacing: 8,
                     children: [
                       FilledButton(
@@ -169,13 +175,13 @@ class _StopwatchViewState extends State<StopwatchView> {
                           onPressed: idle ? null : c.reset,
                           child: const Text('重置')),
                     ]),
-                const SizedBox(height: 18),
-                Text(
+                const SizedBox(height: 16),
+                const Text(
                   '切换视图时继续计时  ·  完全退出后清零',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 11,
-                    color: colors.onSurfaceVariant.withAlpha(190),
+                    fontSize: 12,
+                    color: GlassPalette.mutedInk,
                     letterSpacing: 0.2,
                   ),
                 ),

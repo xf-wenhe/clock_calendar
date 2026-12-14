@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../pomodoro/pomodoro_controller.dart';
 import '../pomodoro/pomodoro_phase.dart';
 import '../pomodoro/settings_state.dart';
+import '../theme/glass_theme.dart';
 
 class PomodoroView extends StatefulWidget {
   const PomodoroView(
@@ -193,7 +194,8 @@ class _PomodoroViewState extends State<PomodoroView> {
                             child: Text(widget.persistenceNotice!,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
-                                    color: Colors.amberAccent, fontSize: 12))),
+                                    color: GlassPalette.holiday,
+                                    fontSize: 12))),
                       const Divider(height: 30),
                       Row(children: [
                         Expanded(

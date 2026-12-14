@@ -241,7 +241,7 @@ class _ClockWidgetState extends State<ClockWidget>
           fontFamily: 'Noto Sans SC',
           fontSize: fontSize,
           fontWeight: FontWeight.w600,
-          color: const Color(0xFF6E756D),
+          color: GlassPalette.mutedInk,
           letterSpacing: .5,
           height: 1.15,
         ),
@@ -279,10 +279,10 @@ class _ClockDial extends StatelessWidget {
             decoration: BoxDecoration(
               color: GlassPalette.fallbackRaised,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFD9D4C9), width: 1),
+              border: Border.all(color: const Color(0xFFCBD9DE), width: 1),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x120D2118),
+                  color: Color(0x14283F48),
                   blurRadius: 18,
                   spreadRadius: -8,
                   offset: Offset(0, 8),

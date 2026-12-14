@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/glass_theme.dart';
 
 /// Keeps the clock visible while the secondary pane switches between calendar
 /// and stopwatch. The supplied pages remain mounted so their state survives a
@@ -47,7 +48,7 @@ class _ClockWorkspaceState extends State<ClockWorkspace> {
                   child: Center(child: clock),
                 ),
               ),
-              Container(width: 1, color: const Color(0xFFDBD8CE)),
+              Container(width: 1, color: GlassPalette.edgeSoft),
               Expanded(
                 flex: 56,
                 child: Padding(
@@ -74,7 +75,7 @@ class _ClockWorkspaceState extends State<ClockWorkspace> {
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Divider(height: 1, color: Color(0xFFDBD8CE)),
+                child: Divider(height: 1, color: GlassPalette.edgeSoft),
               ),
               const SizedBox(height: 16),
               SizedBox(

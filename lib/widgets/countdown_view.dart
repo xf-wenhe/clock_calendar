@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../timing/countdown_controller.dart';
 import '../timing/countdown_core.dart';
+import '../theme/glass_theme.dart';
 
 class CountdownView extends StatefulWidget {
   const CountdownView({super.key, required this.controller});
@@ -170,7 +171,8 @@ class _CountdownViewState extends State<CountdownView> {
                             padding: EdgeInsets.all(12),
                             child: Text('时间到',
                                 style: TextStyle(
-                                    fontSize: 24, color: Colors.amber))),
+                                    fontSize: 24,
+                                    color: GlassPalette.accentDeep))),
                       const SizedBox(height: 20),
                       Wrap(
                           alignment: WrapAlignment.center,

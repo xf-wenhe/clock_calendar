@@ -475,11 +475,11 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   static Color _holidayColor(HolidayType type) {
     switch (type) {
       case HolidayType.holiday:
-        return const Color(0xFFAA7469);
+        return GlassPalette.holiday;
       case HolidayType.festival:
-        return const Color(0xFFA58A58);
+        return const Color(0xFFA05B45);
       case HolidayType.solarTerm:
-        return const Color(0xFF5C8B79);
+        return GlassPalette.solarTerm;
     }
   }
 }
@@ -541,7 +541,7 @@ class _WeekdayCell extends StatelessWidget {
           fontSize: (12.0 * scale).clamp(11.0, 16.0),
           fontWeight: FontWeight.w600,
           color: isWeekend
-              ? const Color(0xFF66877E)
+              ? GlassPalette.solarTerm
               : colorScheme.onSurfaceVariant.withAlpha(195),
           letterSpacing: 0.15,
         ),
