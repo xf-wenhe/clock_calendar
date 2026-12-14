@@ -143,9 +143,13 @@ void main() {
   testWidgets('进入迷你再展开保留日历月份', (tester) async {
     tester.view.physicalSize = const Size(1120, 760);
     tester.view.devicePixelRatio = 1;
+    final backdropCalls = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('window_manager'),
             (call) async {
+      if (call.method == 'setBackgroundColor') {
+        backdropCalls.add('accent');
+      }
       if (call.method == 'getBounds') {
         return <String, double>{'x': 0, 'y': 0, 'width': 1120, 'height': 760};
       }
@@ -160,6 +164,9 @@ void main() {
         .setMockMethodCallHandler(glassChannel, (call) async {
       if (call.method == 'setMiniMode') {
         miniModes.add(call.arguments as bool);
+      } else if (call.method == 'apply') {
+        final enabled = (call.arguments as Map)['enabled'] as bool;
+        backdropCalls.add(enabled ? 'enable' : 'reset');
       }
       return true;
     });
@@ -201,12 +208,23 @@ void main() {
     final selectedDate =
         '${now.year}年${now.month}月${now.day}日 ${weekdays[now.weekday - 1]}';
     expect(find.text(label), findsOneWidget);
+    backdropCalls.clear();
     await tester.tap(find.byTooltip('迷你模式'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump(const Duration(milliseconds: 250));
     final mini = find.byType(MiniClockView);
     expect(mini, findsOneWidget);
     expect(miniModes, [true]);
+    expect(tester.widget<MiniClockView>(mini).nativeBackdrop, isFalse);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      glassChannel.name,
+      const StandardMethodCodec()
+          .encodeMethodCall(const MethodCall('changed', false)),
+      (_) {},
+    );
+    await tester.pump();
+    expect(backdropCalls, ['reset'], reason: '迷你窗口不能重新开启矩形透明背景');
     final expand = find.ancestor(
       of: find.descendant(of: mini, matching: find.byTooltip('展开时钟')),
       matching: find.byType(IconButton),
@@ -216,6 +234,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(MiniClockView), findsNothing);
     expect(miniModes, [true, false]);
+    expect(backdropCalls.last, 'enable', reason: '展开后恢复系统磨砂');
     expect(find.text(label), findsOneWidget);
     expect(
       find.descendant(

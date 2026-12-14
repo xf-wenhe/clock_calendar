@@ -113,10 +113,13 @@ class _MiniClockViewState extends State<MiniClockView> {
 
   @override
   Widget build(BuildContext context) {
-    // This frameless view has no Scaffold. Supply theme text defaults without
-    // painting a canvas, and clip the glass shadows at the window edge.
+    // The frameless view needs Material text defaults. Fill the fallback's
+    // narrow border inset so the black Windows surface cannot show through.
     return Material(
-      type: MaterialType.transparency,
+      type: widget.nativeBackdrop
+          ? MaterialType.transparency
+          : MaterialType.canvas,
+      color: widget.nativeBackdrop ? null : GlassPalette.fallbackRaised,
       borderRadius: BorderRadius.circular(_cornerRadius),
       clipBehavior: Clip.antiAlias,
       child: _buildClock(),

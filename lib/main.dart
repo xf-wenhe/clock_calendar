@@ -320,7 +320,6 @@ class _AppShellState extends State<_AppShell>
       await windowManager.setPreventClose(_closeToTray);
       await windowManager.setAlwaysOnTop(_alwaysOnTop || prefs.mini);
       if (prefs.mini) {
-        await windowManager.setBackgroundColor(Colors.transparent);
         await windowManager.setAsFrameless();
         await windowManager.setHasShadow(false);
         await _windowGlass.setMiniMode(true);
@@ -370,16 +369,24 @@ class _AppShellState extends State<_AppShell>
   }
 
   Future<void> _setTransparentWindowForFlutterFallback() async {
+    // A native 'changed: false' callback can arrive after the mini-mode reset.
+    // window_manager's transparent accent would put the rectangle back.
+    if (_isMini) return;
     try {
-      // Flutter paints the opaque fallback surfaces; keep the HWND transparent
-      // so native rounded corners still clip cleanly in mini mode.
       await windowManager.setBackgroundColor(Colors.transparent);
     } catch (_) {}
   }
 
   Future<void> _configureWindowBackdrop() async {
-    if (!_useNativeBackdrop && !_useLegacyAccentAcrylic) {
-      await _setTransparentWindowForFlutterFallback();
+    if (_isMini || (!_useNativeBackdrop && !_useLegacyAccentAcrylic)) {
+      if (_isMini) {
+        // Windows 11 composites its backdrop outside the 12 dp HWND region.
+        // Clear both system and accent backdrops; Flutter paints the mini
+        // gradient. Expanding restores Acrylic on the regular window.
+        await _windowGlass.apply(enabled: false);
+      } else {
+        await _setTransparentWindowForFlutterFallback();
+      }
       if (mounted && _nativeBackdropConfigured) {
         setState(() => _nativeBackdropConfigured = false);
       }
@@ -991,7 +998,6 @@ class _AppShellState extends State<_AppShell>
         _isCapsule = capsule;
         _capsulePomodoro = preferPomodoro;
       });
-      await windowManager.setBackgroundColor(Colors.transparent);
       await windowManager.setAsFrameless();
       await windowManager.setHasShadow(false);
       await _windowGlass.setMiniMode(true);
