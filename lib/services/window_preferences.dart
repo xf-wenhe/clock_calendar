@@ -6,23 +6,32 @@ class WindowPreferences {
       mini,
       use24Hour,
       showSeconds,
+      smoothSeconds,
       capsule,
       capsulePomodoro,
+      capsuleStopwatch,
       autoCapsule,
       holidayAutoUpdate;
   final Rect? bounds, fullBounds;
+  final String? worldTimeCityKey;
   const WindowPreferences(
       {this.closeToTray = false,
       this.alwaysOnTop = false,
       this.mini = false,
       this.use24Hour = true,
       this.showSeconds = true,
+      this.smoothSeconds = true,
+      this.worldTimeCityKey,
       this.capsule = false,
       this.capsulePomodoro = false,
+      this.capsuleStopwatch = false,
       this.autoCapsule = false,
       this.holidayAutoUpdate = true,
       this.bounds,
       this.fullBounds});
+  static String? _parseCityKey(Object? value) =>
+      value is String && value.isNotEmpty && value.length <= 100 ? value : null;
+
   static Rect? _parseRect(Object? raw) {
     if (raw is! Map) return null;
     final x = raw['x'], y = raw['y'], w = raw['w'], h = raw['h'];
@@ -44,12 +53,19 @@ class WindowPreferences {
           closeToTray: json['closeToTray'] == true,
           alwaysOnTop: json['alwaysOnTop'] == true,
           mini: json['mini'] == true,
-          use24Hour:
-              json['use24Hour'] is bool ? json['use24Hour'] as bool : true,
-          showSeconds:
-              json['showSeconds'] is bool ? json['showSeconds'] as bool : true,
+          use24Hour: json['use24Hour'] is bool
+              ? json['use24Hour'] as bool
+              : true,
+          showSeconds: json['showSeconds'] is bool
+              ? json['showSeconds'] as bool
+              : true,
+          smoothSeconds: json['smoothSeconds'] is bool
+              ? json['smoothSeconds'] as bool
+              : true,
+          worldTimeCityKey: _parseCityKey(json['worldTimeCityKey']),
           capsule: json['capsule'] == true,
           capsulePomodoro: json['capsulePomodoro'] == true,
+          capsuleStopwatch: json['capsuleStopwatch'] == true,
           autoCapsule: json['autoCapsule'] == true,
           holidayAutoUpdate: json['holidayAutoUpdate'] is bool
               ? json['holidayAutoUpdate'] as bool
@@ -66,8 +82,11 @@ class WindowPreferences {
       'mini': mini,
       'use24Hour': use24Hour,
       'showSeconds': showSeconds,
+      'smoothSeconds': smoothSeconds,
+      if (worldTimeCityKey != null) 'worldTimeCityKey': worldTimeCityKey,
       'capsule': capsule,
       'capsulePomodoro': capsulePomodoro,
+      'capsuleStopwatch': capsuleStopwatch,
       'autoCapsule': autoCapsule,
       'holidayAutoUpdate': holidayAutoUpdate,
       'bounds': rect(bounds),

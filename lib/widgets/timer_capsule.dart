@@ -7,6 +7,8 @@ import 'package:window_manager/window_manager.dart';
 import '../theme/glass_theme.dart';
 import '../timing/countdown_controller.dart';
 import '../timing/countdown_core.dart';
+import '../timing/stopwatch_controller.dart';
+import '../timing/stopwatch_core.dart';
 import '../pomodoro/pomodoro_controller.dart';
 import '../pomodoro/pomodoro_phase.dart';
 
@@ -17,12 +19,26 @@ class TimerCapsule extends StatefulWidget {
       required this.onExpand,
       this.pomodoro,
       this.preferPomodoro = false,
+      this.stopwatch,
+      this.preferStopwatch = false,
+      this.controlsEnabled = true,
       this.nativeBackdrop = false});
   final CountdownController countdown;
   final PomodoroController? pomodoro;
   final bool preferPomodoro;
+  final StopwatchController? stopwatch;
+  final bool preferStopwatch;
   final bool nativeBackdrop;
+  final bool controlsEnabled;
   final VoidCallback onExpand;
+
+  // A missing optional controller always falls back to the existing modes.
+  ChangeNotifier get _active {
+    if (preferStopwatch && stopwatch != null) return stopwatch!;
+    if (preferPomodoro && pomodoro != null) return pomodoro!;
+    return countdown;
+  }
+
   @override
   State<TimerCapsule> createState() => _TimerCapsuleState();
 }
@@ -31,17 +47,18 @@ class _TimerCapsuleState extends State<TimerCapsule> {
   Timer? _timer;
   bool _tickerModeEnabled = false;
 
-  bool get _usePomodoro => widget.preferPomodoro && widget.pomodoro != null;
+  int? _refreshMs;
 
-  bool get _running => _usePomodoro
-      ? widget.pomodoro!.state.isRunning
-      : widget.countdown.state.status == CountdownStatus.running;
+  bool get _running => switch (widget._active) {
+        StopwatchController c => c.state.status == StopwatchStatus.running,
+        PomodoroController c => c.state.isRunning,
+        _ => widget.countdown.state.status == CountdownStatus.running,
+      };
 
   @override
   void initState() {
     super.initState();
-    widget.countdown.addListener(_changed);
-    widget.pomodoro?.addListener(_changed);
+    widget._active.addListener(_changed);
   }
 
   @override
@@ -54,13 +71,9 @@ class _TimerCapsuleState extends State<TimerCapsule> {
   @override
   void didUpdateWidget(covariant TimerCapsule oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.countdown != widget.countdown) {
-      oldWidget.countdown.removeListener(_changed);
-      widget.countdown.addListener(_changed);
-    }
-    if (oldWidget.pomodoro != widget.pomodoro) {
-      oldWidget.pomodoro?.removeListener(_changed);
-      widget.pomodoro?.addListener(_changed);
+    if (!identical(oldWidget._active, widget._active)) {
+      oldWidget._active.removeListener(_changed);
+      widget._active.addListener(_changed);
     }
     _syncTimer();
   }
@@ -71,22 +84,31 @@ class _TimerCapsuleState extends State<TimerCapsule> {
   }
 
   void _syncTimer() {
-    if (_tickerModeEnabled && _running) {
-      _timer ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
-        if (mounted && _tickerModeEnabled) setState(() {});
-      });
-    } else {
-      _timer?.cancel();
-      _timer = null;
-    }
+    final target = !_tickerModeEnabled || !_running
+        ? null
+        : widget._active is StopwatchController
+            ? 50
+            : 250;
+    if (target == _refreshMs) return;
+    _timer?.cancel();
+    _refreshMs = target;
+    _timer = target == null
+        ? null
+        : Timer.periodic(Duration(milliseconds: target), (_) {
+            if (mounted && _tickerModeEnabled) setState(() {});
+          });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    widget.countdown.removeListener(_changed);
-    widget.pomodoro?.removeListener(_changed);
+    widget._active.removeListener(_changed);
     super.dispose();
+  }
+
+  String _elapsed(int ms) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(ms ~/ 3600000)}:${two((ms ~/ 60000) % 60)}:${two((ms ~/ 1000) % 60)}.${two((ms ~/ 10) % 100)}';
   }
 
   String _format(int ms) {
@@ -99,29 +121,42 @@ class _TimerCapsuleState extends State<TimerCapsule> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.pomodoro, usePomo = _usePomodoro;
+    final active = widget._active;
+    final watch = active is StopwatchController ? active : null;
+    final p = active is PomodoroController ? active : null;
     final running = _running;
-    final title = usePomo
-        ? (p!.state.phase == PomodoroPhase.work
-            ? '专注'
-            : p.state.phase == PomodoroPhase.shortBreak
-                ? '短休息'
-                : '长休息')
-        : '倒计时';
-    final value = usePomo
-        ? p!.state.formattedTime
-        : _format(widget.countdown.remainingMs);
-    final progress = usePomo
-        ? p!.state.progress
-        : widget.countdown.state.progress(widget.countdown.state.endsAt == null
-            ? 0
-            : widget.countdown.state.endsAt! - widget.countdown.remainingMs);
+    final idle = watch?.state.status == StopwatchStatus.idle;
+    final title = watch != null
+        ? '秒表'
+        : p != null
+            ? (p.state.phase == PomodoroPhase.work
+                ? '专注'
+                : p.state.phase == PomodoroPhase.shortBreak
+                    ? '短休息'
+                    : '长休息')
+            : '倒计时';
+    final value = watch != null
+        ? _elapsed(watch.elapsedMs)
+        : p?.state.formattedTime ?? _format(widget.countdown.remainingMs);
+    final caption = Text(title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: GlassPalette.mutedInk,
+          fontSize: 12,
+        ));
     void toggle() {
-      if (usePomo) {
+      if (watch != null) {
         if (running) {
-          p!.pause();
+          watch.pause();
         } else {
-          p!.start();
+          watch.start();
+        }
+      } else if (p != null) {
+        if (running) {
+          p.pause();
+        } else {
+          p.start();
         }
       } else {
         if (running) {
@@ -152,44 +187,84 @@ class _TimerCapsuleState extends State<TimerCapsule> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: GlassPalette.mutedInk,
-                          fontSize: 12,
-                        )),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(value,
-                          style: const TextStyle(
-                              color: GlassPalette.ink,
-                              fontSize: 25,
-                              fontFamily: GlassTheme.clockFontFamily,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                              fontWeight: FontWeight.w700)),
-                    ),
-                    const SizedBox(height: 7),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 3,
-                        color: GlassPalette.accentDeep,
-                        backgroundColor: GlassPalette.today,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: watch == null || watch.state.laps.isEmpty
+                            ? caption
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  caption,
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                        ' · 已计 ${watch.state.laps.length} 圈',
+                                        style: const TextStyle(
+                                            color: GlassPalette.accentDeep,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Flexible(
+                      flex: 5,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(value,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: const TextStyle(
+                                color: GlassPalette.ink,
+                                fontSize: 25,
+                                fontFamily: GlassTheme.clockFontFamily,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                                fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    if (watch == null) ...[
+                      const SizedBox(height: 7),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: p?.state.progress ??
+                              widget.countdown.state.progress(
+                                  widget.countdown.state.endsAt == null
+                                      ? 0
+                                      : widget.countdown.state.endsAt! -
+                                          widget.countdown.remainingMs),
+                          minHeight: 3,
+                          color: GlassPalette.accentDeep,
+                          backgroundColor: GlassPalette.today,
+                        ),
+                      ),
+                    ],
                   ]))),
               const SizedBox(width: 10),
               IconButton(
-                  tooltip: running ? '暂停' : '继续',
-                  onPressed: toggle,
+                  tooltip: running
+                      ? '暂停'
+                      : idle
+                          ? '开始'
+                          : '继续',
+                  onPressed: widget.controlsEnabled ? toggle : null,
                   color: GlassPalette.accentDeep,
                   icon: Icon(running
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded)),
+              if (watch != null)
+                IconButton(
+                  tooltip: '计圈',
+                  onPressed: widget.controlsEnabled && !idle ? watch.lap : null,
+                  color: GlassPalette.accentDeep,
+                  icon: const Icon(Icons.flag_outlined),
+                ),
               IconButton(
                   tooltip: '展开',
                   onPressed: widget.onExpand,

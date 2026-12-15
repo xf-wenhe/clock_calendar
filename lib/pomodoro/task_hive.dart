@@ -205,7 +205,7 @@ class TaskHiveStore {
 
   /// Serialised, snapshot-style write of the full task list.
   void saveTasks(List<PomodoroTask> tasks) {
-    final snapshot = tasks.map(HivePomodoroTask.fromTask).toList();
+    final snapshot = List<PomodoroTask>.of(tasks);
     _pending = _pending.then((_) async {
       final box = _box;
       if (box == null || !box.isOpen) return;
@@ -214,7 +214,17 @@ class TaskHiveStore {
         if (!wanted.contains(key)) await box.delete(key);
       }
       for (final task in snapshot) {
-        await box.put(task.id, task);
+        // Compare inside the queue, not when the caller submits its snapshot:
+        // earlier edits/deletions may still be waiting to reach Hive.
+        final old = box.get(task.id);
+        if (old != null &&
+            old.id == task.id &&
+            old.title == task.title &&
+            old.completed == task.completed &&
+            old.createdAt == task.createdAt) {
+          continue;
+        }
+        await box.put(task.id, HivePomodoroTask.fromTask(task));
       }
     }).catchError((_) {});
   }

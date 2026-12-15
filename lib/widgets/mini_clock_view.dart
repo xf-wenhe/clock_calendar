@@ -18,6 +18,7 @@ class MiniClockView extends StatefulWidget {
     required this.onClose,
     required this.use24Hour,
     required this.showSeconds,
+    this.smoothSeconds = true,
     required this.nativeBackdrop,
     this.now,
   });
@@ -26,6 +27,7 @@ class MiniClockView extends StatefulWidget {
   final VoidCallback onClose;
   final bool use24Hour;
   final bool showSeconds;
+  final bool smoothSeconds;
   final bool nativeBackdrop;
   final DateTime Function()? now;
 
@@ -83,30 +85,22 @@ class _MiniClockViewState extends State<MiniClockView> {
     _clockTimer?.cancel();
     _clockTimer = null;
     _now = _readNow();
-    if (_tickerModeEnabled) _scheduleClockUpdate();
+    if (_tickerModeEnabled) _scheduleClockUpdate(_now);
   }
 
-  void _scheduleClockUpdate() {
+  void _scheduleClockUpdate(DateTime sample) {
     if (!_tickerModeEnabled) return;
-    final now = _readNow();
-    final untilNextSecond = Duration(
-      milliseconds: 1000 - now.millisecond,
-      microseconds: -now.microsecond,
-    );
-    final delay = widget.showSeconds
-        ? untilNextSecond
-        : const Duration(minutes: 1) -
-            Duration(
-              seconds: now.second,
-              milliseconds: now.millisecond,
-              microseconds: now.microsecond,
-            );
+    final seconds = widget.showSeconds ? 1 : 60 - sample.second;
+    // Round up to a whole millisecond so the final sub-ms before a
+    // clock boundary cannot schedule a series of zero-delay timers.
+    final delay = Duration(milliseconds: seconds * 1000 - sample.millisecond);
     _clockTimer = Timer(
       delay,
       () {
         if (!mounted || !_tickerModeEnabled) return;
-        setState(() => _now = _readNow());
-        _scheduleClockUpdate();
+        final next = _readNow();
+        setState(() => _now = next);
+        _scheduleClockUpdate(next);
       },
     );
   }
@@ -173,6 +167,7 @@ class _MiniClockViewState extends State<MiniClockView> {
                     showDateChip: false,
                     use24Hour: widget.use24Hour,
                     showSeconds: widget.showSeconds,
+                    smoothSeconds: widget.smoothSeconds,
                     now: widget.now,
                   ),
                 ),
@@ -197,19 +192,25 @@ class _MiniClockViewState extends State<MiniClockView> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    formatClock(
-                      _now,
-                      use24Hour: widget.use24Hour,
-                      showSeconds: widget.showSeconds,
-                    ),
-                    style: const TextStyle(
-                      color: GlassPalette.ink,
-                      fontFamily: GlassTheme.clockFontFamily,
-                      fontSize: 20,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: .2,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatClock(
+                        _now,
+                        use24Hour: widget.use24Hour,
+                        showSeconds: widget.showSeconds,
+                      ),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        color: GlassPalette.ink,
+                        fontFamily: GlassTheme.clockFontFamily,
+                        fontFamilyFallback: [GlassTheme.bodyFontFamily],
+                        fontSize: 20,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .2,
+                      ),
                     ),
                   ),
                   Text(

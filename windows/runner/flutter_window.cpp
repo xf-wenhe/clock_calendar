@@ -5,11 +5,21 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "window_glass.h"
+#include "world_time.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
 FlutterWindow::~FlutterWindow() {}
+
+void FlutterWindow::NotifyProfileActivation() {
+  if (!flutter_controller_ || !flutter_controller_->engine()) return;
+  // Dart owns the tray/offstage state. Do not force-show the HWND here.
+  flutter::MethodChannel<flutter::EncodableValue> channel(
+      flutter_controller_->engine()->messenger(),
+      "clock_calendar_app/instance", &flutter::StandardMethodCodec::GetInstance());
+  channel.InvokeMethod("restore", nullptr);
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -27,6 +37,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  chrono_world_time::Register(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   window_glass_channel_ = std::make_unique<WindowGlassChannel>(

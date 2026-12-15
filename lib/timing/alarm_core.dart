@@ -13,7 +13,12 @@ class AlarmRule {
       required this.repeat,
       Set<int> weekdays = const {}})
       : weekdays = Set.unmodifiable(weekdays);
-  DateTime? nextOccurrence(DateTime from) {
+  DateTime? nextOccurrence(DateTime from) =>
+      _occurrence(from, backwards: false);
+
+  // Search local calendar dates in either direction, not fixed 24-hour
+  // intervals. The next occurrence is exclusive; recovery includes 'from'.
+  DateTime? _occurrence(DateTime from, {required bool backwards}) {
     if (hour < 0 ||
         hour > 23 ||
         minute < 0 ||
@@ -23,9 +28,11 @@ class AlarmRule {
       return null;
     }
     for (var offset = 0; offset <= 7; offset++) {
-      final candidate =
-          DateTime(from.year, from.month, from.day + offset, hour, minute);
-      if (!candidate.isAfter(from)) continue;
+      final day = from.day + (backwards ? -offset : offset);
+      final candidate = DateTime(from.year, from.month, day, hour, minute);
+      if (backwards ? candidate.isAfter(from) : !candidate.isAfter(from)) {
+        continue;
+      }
       if (repeat == AlarmRepeat.weekdays &&
           !weekdays.contains(candidate.weekday)) continue;
       return candidate;
@@ -75,8 +82,16 @@ AlarmSweep sweepAlarms(List<AlarmEntry> alarms, DateTime now,
       updated.add(alarm.withState(true, scheduled));
       continue;
     }
-    if (now.difference(scheduled) <= grace) {
-      fired.add(alarm);
+    // After a sleep or a restart the stored date can be several cycles
+    // behind. Never search before that date or replay a backlog: classify
+    // each alarm once, using only the latest eligible occurrence.
+    var due = scheduled;
+    if (alarm.rule.repeat != AlarmRepeat.once && scheduled.isBefore(now)) {
+      final recent = alarm.rule._occurrence(now, backwards: true);
+      if (recent != null && recent.isAfter(scheduled)) due = recent;
+    }
+    if (now.difference(due) <= grace) {
+      fired.add(due == scheduled ? alarm : alarm.withState(true, due));
     } else {
       missed.add(alarm);
     }
@@ -85,6 +100,15 @@ AlarmSweep sweepAlarms(List<AlarmEntry> alarms, DateTime now,
     } else {
       updated.add(alarm.withState(true, alarm.rule.nextOccurrence(now)));
     }
+  }
+  if (fired.length > 1) {
+    // List.sort is not stable. Preserve the settings order for equal times.
+    final ordered = fired.indexed.toList()
+      ..sort((a, b) {
+        final byTime = a.$2.nextFireAt!.compareTo(b.$2.nextFireAt!);
+        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+      });
+    fired.setAll(0, ordered.map((e) => e.$2));
   }
   return AlarmSweep(updated, fired, missed);
 }

@@ -31,7 +31,42 @@ class AlarmController extends ChangeNotifier {
   List<AlarmEntry> _alarms = [];
   final List<AlarmRing> _queue = [];
   List<_Snooze> _snoozes = [];
+  // Invalid legacy records are never scheduled. Keeping them separately means
+  // the next ordinary save cannot silently drop the original values.
+  final List<Object?> _recovery = [];
+  bool _activeRingCancelled = false;
   int _counter = 0;
+  int get recoveryCount => _recovery.length;
+  DateTime get referenceTime => _now();
+
+  DateTime? snoozeDueFor(String id) {
+    DateTime? next;
+    for (final snooze in _snoozes) {
+      if (snooze.ring.id == id && (next == null || snooze.due.isBefore(next))) {
+        next = snooze.due;
+      }
+    }
+    return next;
+  }
+
+  void cancelSnooze(String id) {
+    final count = _snoozes.length;
+    _snoozes.removeWhere((s) => s.ring.id == id);
+    if (_snoozes.length != count) _changed();
+  }
+
+  void _cancelPending(String id) {
+    _snoozes.removeWhere((s) => s.ring.id == id);
+    // The first reminder already owns the open dialog. Its eventual response
+    // must not dismiss or snooze the next unrelated alarm in the queue.
+    if (_queue.isNotEmpty && _queue.first.id == id) {
+      _activeRingCancelled = true;
+    }
+    for (var i = _queue.length - 1; i > 0; i--) {
+      if (_queue[i].id == id) _queue.removeAt(i);
+    }
+  }
+
   List<AlarmEntry> get alarms => List.unmodifiable(_alarms);
   List<AlarmRing> get queue => List.unmodifiable(_queue);
   void _changed() {
@@ -40,31 +75,53 @@ class AlarmController extends ChangeNotifier {
   }
 
   void add(String name, AlarmRule rule) {
-    if (rule.nextOccurrence(_now()) == null) throw ArgumentError('闹钟时间或星期无效');
+    final next = rule.nextOccurrence(_now());
+    if (next == null) throw ArgumentError('闹钟时间或星期无效');
     final id = '${DateTime.now().microsecondsSinceEpoch}-${_counter++}';
     _alarms.add(AlarmEntry(
         id: id,
         name: name.trim().isEmpty ? '闹钟' : name.trim(),
         rule: rule,
         enabled: true,
-        nextFireAt: rule.nextOccurrence(_now())));
+        nextFireAt: next));
     _changed();
   }
 
   void update(String id, String name, AlarmRule rule) {
-    if (rule.nextOccurrence(_now()) == null) throw ArgumentError('闹钟时间或星期无效');
-    _alarms = [
-      for (final a in _alarms)
-        if (a.id == id)
-          AlarmEntry(
-              id: id,
-              name: name.trim().isEmpty ? '闹钟' : name.trim(),
-              rule: rule,
-              enabled: a.enabled,
-              nextFireAt: a.enabled ? rule.nextOccurrence(_now()) : null)
-        else
-          a
-    ];
+    final next = rule.nextOccurrence(_now());
+    if (next == null) throw ArgumentError('闹钟时间或星期无效');
+    final index = _alarms.indexWhere((a) => a.id == id);
+    if (index < 0) return;
+    final old = _alarms[index];
+    final changedRule = old.rule.hour != rule.hour ||
+        old.rule.minute != rule.minute ||
+        old.rule.repeat != rule.repeat ||
+        (rule.repeat == AlarmRepeat.weekdays &&
+            !setEquals(old.rule.weekdays, rule.weekdays));
+    final label = name.trim().isEmpty ? '闹钟' : name.trim();
+    if (changedRule) {
+      _cancelPending(id);
+    } else if (label != old.name) {
+      final renamed = AlarmRing(id, label);
+      for (var i = 0; i < _snoozes.length; i++) {
+        if (_snoozes[i].ring.id == id) {
+          _snoozes[i] = _Snooze(renamed, _snoozes[i].due);
+        }
+      }
+      for (var i = 0; i < _queue.length; i++) {
+        if (_queue[i].id == id) _queue[i] = renamed;
+      }
+    }
+    _alarms[index] = AlarmEntry(
+        id: id,
+        name: label,
+        rule: rule,
+        enabled: old.enabled,
+        nextFireAt: !old.enabled
+            ? null
+            : changedRule
+                ? next
+                : old.nextFireAt ?? next);
     _changed();
   }
 
@@ -76,13 +133,13 @@ class AlarmController extends ChangeNotifier {
         else
           a
     ];
-    if (!enabled) _snoozes.removeWhere((s) => s.ring.id == id);
+    if (!enabled) _cancelPending(id);
     _changed();
   }
 
   void delete(String id) {
     _alarms.removeWhere((a) => a.id == id);
-    _snoozes.removeWhere((s) => s.ring.id == id);
+    _cancelPending(id);
     _changed();
   }
 
@@ -114,16 +171,22 @@ class AlarmController extends ChangeNotifier {
   void stop() {
     if (_queue.isEmpty) return;
     _queue.removeAt(0);
+    _activeRingCancelled = false;
     _changed();
   }
 
   void snooze({Duration duration = const Duration(minutes: 9)}) {
     if (_queue.isEmpty) return;
-    _snoozes.add(_Snooze(_queue.removeAt(0), _now().add(duration)));
+    final ring = _queue.removeAt(0);
+    if (!_activeRingCancelled) {
+      _snoozes.add(_Snooze(ring, _now().add(duration)));
+    }
+    _activeRingCancelled = false;
     _changed();
   }
 
   Map<String, Object> snapshot() => {
+        if (_recovery.isNotEmpty) 'recovery': List<Object?>.of(_recovery),
         'alarms': [
           for (final a in _alarms)
             {
@@ -146,59 +209,113 @@ class AlarmController extends ChangeNotifier {
             }
         ],
       };
-  void restore(Map<String, dynamic> data) {
-    try {
-      final rows = data['alarms'];
-      final snoozes = data['snoozes'];
-      if (rows is! List || snoozes is! List) return;
-      final alarms = <AlarmEntry>[], delayed = <_Snooze>[];
-      final ids = <String>{};
-      for (final row in rows) {
-        if (row is! Map ||
-            row['id'] is! String ||
-            row['name'] is! String ||
-            row['hour'] is! int ||
-            row['minute'] is! int ||
-            row['enabled'] is! bool ||
-            row['weekdays'] is! List ||
-            !ids.add(row['id'])) return;
-        final repeat =
-            AlarmRepeat.values.firstWhere((v) => v.name == row['repeat']);
-        final days = (row['weekdays'] as List).map((v) => v as int).toSet();
-        final rule = AlarmRule(
-            hour: row['hour'],
-            minute: row['minute'],
-            repeat: repeat,
-            weekdays: days);
-        if (rule.nextOccurrence(_now()) == null) return;
-        final rawNext = row['nextFireAt'];
-        if (rawNext != null && rawNext is! String) return;
-        final next = rawNext == null ? null : DateTime.tryParse(rawNext);
-        if (rawNext != null && next == null) return;
-        alarms.add(AlarmEntry(
-            id: row['id'],
-            name: row['name'],
-            rule: rule,
-            enabled: row['enabled'],
-            nextFireAt: next));
-      }
-      for (final row in snoozes) {
-        if (row is! Map ||
-            row['id'] is! String ||
-            row['name'] is! String ||
-            row['due'] is! String ||
-            !ids.contains(row['id'])) return;
-        final due = DateTime.tryParse(row['due']);
-        if (due == null) return;
-        delayed.add(_Snooze(AlarmRing(row['id'], row['name']), due));
-      }
-      _alarms = alarms;
-      _snoozes = delayed;
-      notifyListeners();
-      check();
-    } catch (_) {
-      return;
+
+  // DateTime.tryParse accepts overflowing values such as 2026-02-31 and
+  // 25:90, silently scheduling a different day. Only accept valid saved
+  // timestamps; preserve the original row if it needs manual recovery.
+  static final _timestamp = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?(?:[zZ]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$',
+  );
+
+  static DateTime? _savedTime(Object? value) {
+    if (value is! String) return null;
+    final match = _timestamp.firstMatch(value);
+    if (match == null) return null;
+    final year = int.parse(match[1]!);
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+    if (month < 1 ||
+        month > 12 ||
+        day < 1 ||
+        day > DateTime.utc(year, month + 1, 0).day ||
+        int.parse(match[4]!) > 23 ||
+        int.parse(match[5]!) > 59 ||
+        int.parse(match[6] ?? '0') > 59) return null;
+    return DateTime.tryParse(value);
+  }
+
+  static AlarmEntry? _parseAlarm(Object? row, DateTime now) {
+    if (row is! Map ||
+        row['id'] is! String ||
+        (row['id'] as String).trim().isEmpty ||
+        row['name'] is! String ||
+        row['hour'] is! int ||
+        row['minute'] is! int ||
+        row['enabled'] is! bool ||
+        row['weekdays'] is! List) return null;
+    final repeat = AlarmRepeat.values
+        .where((value) => value.name == row['repeat'])
+        .firstOrNull;
+    final days = row['weekdays'] as List;
+    if (repeat == null ||
+        days.any((day) => day is! int || day < 1 || day > 7)) {
+      return null;
     }
+    final rule = AlarmRule(
+        hour: row['hour'],
+        minute: row['minute'],
+        repeat: repeat,
+        weekdays: days.cast<int>().toSet());
+    if (rule.nextOccurrence(now) == null) return null;
+    final rawNext = row['nextFireAt'];
+    final next = _savedTime(rawNext);
+    if (rawNext != null && next == null) return null;
+    return AlarmEntry(
+        id: row['id'],
+        name: row['name'],
+        rule: rule,
+        enabled: row['enabled'],
+        nextFireAt: next);
+  }
+
+  void restore(Map<String, dynamic> data) {
+    final rows = data['alarms'];
+    final snoozes = data['snoozes'];
+    final valid = <String, AlarmEntry>{};
+    final delayed = <_Snooze>[];
+    final snoozeKeys = <(String, int)>{};
+    final recovery = <Object?>[
+      if (data['recovery'] is List) ...data['recovery'] as List,
+    ];
+    final now = _now();
+    // Never reserve an ID until every field has passed validation.
+    if (rows is List) {
+      for (final row in rows) {
+        final alarm = _parseAlarm(row, now);
+        if (alarm == null || valid.containsKey(alarm.id)) {
+          recovery.add({'alarm': row});
+        } else {
+          valid[alarm.id] = alarm;
+        }
+      }
+    } else {
+      recovery.add({'alarms': rows});
+    }
+    if (snoozes is List) {
+      for (final row in snoozes) {
+        final alarm = row is Map ? valid[row['id']] : null;
+        final due = row is Map ? _savedTime(row['due']) : null;
+        if (alarm == null ||
+            due == null ||
+            (!alarm.enabled && alarm.rule.repeat != AlarmRepeat.once) ||
+            !snoozeKeys.add((alarm.id, due.microsecondsSinceEpoch))) {
+          recovery.add({'snooze': row});
+          continue;
+        }
+        // A one-off alarm is disabled by firing but its snooze remains valid.
+        delayed.add(_Snooze(AlarmRing(alarm.id, alarm.name), due));
+      }
+    } else if (snoozes != null) {
+      recovery.add({'snoozes': snoozes});
+    }
+    _recovery
+      ..clear()
+      ..addAll(recovery);
+    _alarms = valid.values.toList();
+    _snoozes = delayed;
+    notifyListeners();
+    // This persists only if an actual alarm was due or beyond the grace period.
+    check();
   }
 
   @override

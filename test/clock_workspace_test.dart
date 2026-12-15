@@ -112,13 +112,15 @@ void main() {
   testWidgets('短窗滚动工作区后可读取完整生产月历', (tester) async {
     tester.view.physicalSize = const Size(760, 406);
     tester.view.devicePixelRatio = 1;
+    // Keep the Dec → Jan year-boundary check independent of the host clock.
+    DateTime sampleNow() => DateTime(2026, 12, 14, 19, 15);
     final stopwatch = StopwatchController();
     addTearDown(stopwatch.dispose);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: ClockWorkspace(
-          clock: const ClockWidget(),
-          calendar: const CalendarWidget(autoUpdate: false),
+          clock: ClockWidget(now: sampleNow),
+          calendar: CalendarWidget(autoUpdate: false, now: sampleNow),
           stopwatch: StopwatchView(controller: stopwatch),
           showStopwatch: false,
         ),

@@ -37,7 +37,10 @@ void main() {
     now = 2000;
     expect(c.remainingMs, 298000);
     await tester.tap(find.text('重置'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(c.remainingMs, 298000);
+    await tester.tap(find.text('确认重置'));
+    await tester.pumpAndSettle();
     expect(c.remainingMs, 300000);
   });
 }

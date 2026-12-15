@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "profile_instance.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -11,6 +12,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
+  }
+
+  // Declared before the engine/window: the lease outlives both, and no
+  // duplicate gets as far as opening Dart stores, including during startup.
+  chrono_profile::Instance profile;
+  const auto state = profile.Acquire();
+  if (state == chrono_profile::Instance::State::kError) {
+    ::OutputDebugStringW(L"CHRONO: unable to secure the data directory.\n");
+    return EXIT_FAILURE;
+  }
+  if (state != chrono_profile::Instance::State::kPrimary) {
+    ::OutputDebugStringW(L"CHRONO: this profile is already open.\n");
+    return EXIT_SUCCESS;
   }
 
   // Initialize COM, so that it is available for use in the library and/or
@@ -32,12 +46,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   window.SetQuitOnClose(true);
 
-  ::MSG msg;
-  while (::GetMessage(&msg, nullptr, 0, 0)) {
-    ::TranslateMessage(&msg);
-    ::DispatchMessage(&msg);
-  }
+  const bool ok = profile.Run(window.GetHandle(), [&window]() {
+    window.NotifyProfileActivation();
+  });
 
   ::CoUninitialize();
-  return EXIT_SUCCESS;
+  return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

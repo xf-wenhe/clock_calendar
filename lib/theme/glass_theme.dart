@@ -78,7 +78,8 @@ abstract final class GlassTheme {
             minimumSize: const Size(76, 38),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            textStyle: const TextStyle(
+                fontFamily: bodyFontFamily, fontWeight: FontWeight.w700),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
@@ -87,7 +88,8 @@ abstract final class GlassTheme {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             shape: const StadiumBorder(),
             side: const BorderSide(color: GlassPalette.edgeSoft),
-            textStyle: const TextStyle(fontWeight: FontWeight.w600),
+            textStyle: const TextStyle(
+                fontFamily: bodyFontFamily, fontWeight: FontWeight.w600),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
