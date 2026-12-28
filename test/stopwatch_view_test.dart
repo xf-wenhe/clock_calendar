@@ -4,6 +4,31 @@ import 'package:clock_calendar_app/timing/stopwatch_controller.dart';
 import 'package:clock_calendar_app/widgets/stopwatch_view.dart';
 
 void main() {
+  testWidgets('隐藏页面停止刷新，返回立即读取累计时间', (tester) async {
+    var now = 0;
+    final controller = StopwatchController(now: () => now)..start();
+    addTearDown(controller.dispose);
+    Widget page(bool enabled) => MaterialApp(
+          home: TickerMode(
+            enabled: enabled,
+            child: StopwatchView(controller: controller),
+          ),
+        );
+
+    await tester.pumpWidget(page(true));
+    await tester.pumpWidget(page(false));
+    now = 3500;
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('00:00:00.00'), findsOneWidget);
+    expect(controller.elapsedMs, 3500);
+    await tester.pumpWidget(page(true));
+    expect(find.text('00:00:03.50'), findsOneWidget);
+    now = 3550;
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('00:00:03.55'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('页面移除后计时继续，新实例从零开始', (tester) async {
     var now = 0;
     final controller = StopwatchController(now: () => now);

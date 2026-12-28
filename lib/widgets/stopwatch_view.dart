@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import '../timing/stopwatch_controller.dart';
 import '../timing/stopwatch_core.dart';
+import '../theme/glass_theme.dart';
 
 class StopwatchView extends StatefulWidget {
   const StopwatchView({super.key, required this.controller});
@@ -13,6 +14,9 @@ class StopwatchView extends StatefulWidget {
 
 class _StopwatchViewState extends State<StopwatchView> {
   Timer? _ticker;
+  bool _tickerModeEnabled = true;
+  bool _resolvedTickerMode = false;
+
   @override
   void initState() {
     super.initState();
@@ -20,15 +24,27 @@ class _StopwatchViewState extends State<StopwatchView> {
     _syncTicker();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.of(context);
+    if (!_resolvedTickerMode || enabled != _tickerModeEnabled) {
+      _resolvedTickerMode = true;
+      _tickerModeEnabled = enabled;
+      _syncTicker();
+    }
+  }
+
   void _onChanged() {
     _syncTicker();
-    if (mounted) setState(() {});
+    if (mounted && _tickerModeEnabled) setState(() {});
   }
 
   void _syncTicker() {
-    if (widget.controller.state.status == StopwatchStatus.running) {
+    if (_tickerModeEnabled &&
+        widget.controller.state.status == StopwatchStatus.running) {
       _ticker ??= Timer.periodic(const Duration(milliseconds: 50), (_) {
-        if (mounted) setState(() {});
+        if (mounted && _tickerModeEnabled) setState(() {});
       });
     } else {
       _ticker?.cancel();
@@ -67,26 +83,76 @@ class _StopwatchViewState extends State<StopwatchView> {
     final running = c.state.status == StopwatchStatus.running;
     final idle = c.state.status == StopwatchStatus.idle;
     final durations = c.state.lapDurations;
+    final parts = _format(c.elapsedMs).split('.');
+    final colors = Theme.of(context).colorScheme;
     return Center(
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
               child: Column(children: [
-                const Text('秒表',
-                    style:
-                        TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: running ? GlassPalette.accent : colors.outline,
+                        boxShadow: running
+                            ? [
+                                BoxShadow(
+                                  color: GlassPalette.accent.withAlpha(100),
+                                  blurRadius: 10,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Text(
+                      running ? '秒表运行中' : '秒表',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 28),
                 FittedBox(
-                    child: Text(_format(c.elapsedMs),
-                        style: const TextStyle(
-                            fontFamily: 'Cascadia Mono',
-                            fontSize: 56,
-                            fontFeatures: [FontFeature.tabularFigures()]))),
-                const SizedBox(height: 24),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${parts[0]}.',
+                          style: TextStyle(color: colors.onSurface),
+                        ),
+                        TextSpan(
+                          text: parts[1],
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant.withAlpha(185),
+                            fontSize: 40,
+                          ),
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(
+                      fontFamily: 'Cascadia Mono',
+                      fontSize: 52,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                      letterSpacing: -1.8,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 26),
                 Wrap(
                     alignment: WrapAlignment.center,
-                    spacing: 12,
+                    spacing: 10,
                     runSpacing: 8,
                     children: [
                       FilledButton(
@@ -103,13 +169,17 @@ class _StopwatchViewState extends State<StopwatchView> {
                           onPressed: idle ? null : c.reset,
                           child: const Text('重置')),
                     ]),
-                const SizedBox(height: 16),
-                const Text(
-                    '规则：使用 Windows 单调时钟计时，电脑休眠期间继续累计；'
-                    '应用完全退出后清零，切换页面或迷你模式不停止。',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12)),
-                const SizedBox(height: 12),
+                const SizedBox(height: 18),
+                Text(
+                  '切换视图时继续计时  ·  完全退出后清零',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant.withAlpha(190),
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Expanded(
                     child: ListView.builder(
                         itemCount: c.state.laps.length,
